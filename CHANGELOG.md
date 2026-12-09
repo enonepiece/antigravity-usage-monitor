@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.6]
+
+- Split 5-hour and Weekly quotas into separate visual progress blocks with independent percentages, reset countdowns, and health-colored bars.
+- Hidden Demo Mode button from the default header toolbar (still accessible in error onboarding, Command Palette, and Settings, with an exit badge when active).
+- Added playful UI touches including an interactive health-reactive kaomoji mascot in the header, `🌟` full-quota badges, and gentle pulse animations on critical bars.
+
 ## [0.1.5]
 
 - Redesigned sidebar dashboard with a cuter, cleaner, pill-based layout, health mood indicators, chunky rounded progress bars, compact sub-window pills, and reduced redundant text.

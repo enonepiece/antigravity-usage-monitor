@@ -434,29 +434,76 @@ export class SidebarViewProvider
     .progress-fill {
       height: 100%;
       border-radius: 999px;
-      transition: width 0.25s ease;
+      transition: width 0.3s ease;
+      background-image: linear-gradient(
+        90deg,
+        rgba(255,255,255,0) 0%,
+        rgba(255,255,255,0.22) 50%,
+        rgba(255,255,255,0) 100%
+      );
+      background-size: 200% 100%;
     }
-    .health-normal { background: var(--vscode-charts-green, #388a34); }
-    .health-warning { background: var(--vscode-charts-yellow, #cca700); }
-    .health-critical, .health-exhausted { background: var(--vscode-charts-red, #f14c4c); }
-    .windows-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+    .health-normal {
+      background-color: var(--vscode-charts-green, #388a34);
+    }
+    .health-warning {
+      background-color: var(--vscode-charts-yellow, #cca700);
+    }
+    .health-critical, .health-exhausted {
+      background-color: var(--vscode-charts-red, #f14c4c);
+      animation: pulseWarn 1.8s ease-in-out infinite;
+    }
+    @keyframes pulseWarn {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    .mascot-btn {
+      cursor: pointer;
+      user-select: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 999px;
+      transition: transform 0.15s ease;
+    }
+    .mascot-btn:hover {
+      transform: scale(1.08);
+    }
+    .window-block {
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--vscode-input-background, rgba(128,128,128,0.09));
       margin-bottom: 6px;
     }
-    .window-pill {
+    .window-block:last-of-type {
+      margin-bottom: 8px;
+    }
+    .window-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .window-name {
+      font-size: 12px;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: var(--radius-sm);
-      background: var(--vscode-input-background, rgba(128,128,128,0.1));
-      color: var(--vscode-foreground);
     }
-    .window-pill-muted {
-      color: var(--vscode-descriptionForeground);
+    .window-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .window-pct {
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .progress-track.slim {
+      height: 8px;
+      margin-bottom: 0;
     }
     .models-row {
       display: flex;
@@ -616,6 +663,14 @@ export class SidebarViewProvider
       let activeTab = 'overview';
       let selectedHistoryGroup = 'all';
       let latestPayload = null;
+      let mascotIndex = 0;
+
+      const KAOMOJI_BY_LEVEL = {
+        normal: ['(=^･ω･^=)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '(^ω^)'],
+        warning: ['(・ω・;)', '(・_・;)', '(・へ・)'],
+        critical: ['(っ °Д °;)っ', '(>_<)', '(;_;)'],
+        exhausted: ['(×_×)', '( _ _ )..zzZ', '_(┐「ε:)_']
+      };
 
       function fmt(template, value) {
         return String(template || '').replace('{0}', String(value));
@@ -672,9 +727,20 @@ export class SidebarViewProvider
 
       function shortenWindowLabel(label) {
         const l = String(label || '');
-        if (/five\s*hour|5h/i.test(l)) return '5h';
-        if (/weekly|7d|seven\s*day/i.test(l)) return 'Weekly';
-        return l.replace(/\s*limit\s*remaining/i, '').trim() || l;
+        if (/five\\s*hour|5h/i.test(l)) return '⚡ 5h';
+        if (/weekly|7d|seven\\s*day/i.test(l)) return '📅 Weekly';
+        return l.replace(/\\s*limit\\s*remaining/i, '').trim() || l;
+      }
+
+      function getOverallLevel(payload) {
+        const groups = payload && payload.state && payload.state.snapshot && payload.state.snapshot.groups;
+        if (!groups || groups.length === 0) return 'normal';
+        const minRem = Math.min(...groups.map((g) => g.remainingPercent));
+        return getHealthLevel(
+          minRem,
+          payload.settings.warningThresholdPercent,
+          payload.settings.criticalThresholdPercent
+        );
       }
 
       function getErrorCopy(code) {
@@ -697,11 +763,20 @@ export class SidebarViewProvider
       function renderHeader(payload) {
         const { state, settings } = payload;
         const isDemo = settings.dataSource === 'demo' || (state.snapshot && state.snapshot.source === 'demo');
+        const overallLevel = getOverallLevel(payload);
+        const faces = KAOMOJI_BY_LEVEL[overallLevel] || KAOMOJI_BY_LEVEL.normal;
+        const face = faces[mascotIndex % faces.length];
 
         const top = el('div', 'top-bar');
 
         const pill = el('div', 'status-pill');
-        pill.appendChild(el('span', '', isDemo ? '🧪' : '🐱'));
+        const mascot = el('span', 'mascot-btn', face);
+        mascot.title = 'Click me!';
+        mascot.addEventListener('click', () => {
+          mascotIndex = (mascotIndex + 1) % faces.length;
+          render();
+        });
+        pill.appendChild(mascot);
         pill.appendChild(el('span', '', state.lastUpdatedAt ? formatShortTime(state.lastUpdatedAt) : STR.loading));
         if (isDemo) {
           pill.appendChild(el('span', 'badge demo', STR.demoBadge));
@@ -720,10 +795,12 @@ export class SidebarViewProvider
         modeBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDisplayMode' }));
         toolbar.appendChild(modeBtn);
 
-        const demoBtn = el('button', 'icon-btn' + (isDemo ? ' active' : ''), '🧪');
-        demoBtn.title = isDemo ? STR.disableDemo : STR.enableDemo;
-        demoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
-        toolbar.appendChild(demoBtn);
+        if (isDemo) {
+          const exitDemoBtn = el('button', 'icon-btn active', '✕ ' + STR.demoBadge);
+          exitDemoBtn.title = STR.disableDemo;
+          exitDemoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
+          toolbar.appendChild(exitDemoBtn);
+        }
 
         const settingsBtn = el('button', 'icon-btn', '⚙');
         settingsBtn.title = STR.settings;
@@ -838,43 +915,65 @@ export class SidebarViewProvider
             card.appendChild(head);
 
             const isUsed = settings.displayMode === 'used';
-            const displayVal = Math.round(isUsed ? group.usedPercent : group.remainingPercent);
-            const pctText = isUsed ? fmt(STR.usedLabel, displayVal) : fmt(STR.remainingLabel, displayVal);
-
-            const pctRow = el('div', 'pct-row');
-            pctRow.appendChild(el('span', 'pct-value', pctText));
-            const cd = countdowns && countdowns[group.id];
-            if (cd) {
-              pctRow.appendChild(el('span', 'reset-pill', '⏳ ' + cd));
-            }
-            card.appendChild(pctRow);
-
-            const track = el('div', 'progress-track');
-            track.setAttribute('role', 'progressbar');
-            track.setAttribute('aria-valuemin', '0');
-            track.setAttribute('aria-valuemax', '100');
-            track.setAttribute('aria-valuenow', String(displayVal));
-
-            const fill = el('div', 'progress-fill health-' + level);
-            fill.style.width = Math.max(0, Math.min(100, displayVal)) + '%';
-            track.appendChild(fill);
-            card.appendChild(track);
 
             if (group.windows && group.windows.length > 0) {
-              const winRow = el('div', 'windows-row');
               for (let i = 0; i < group.windows.length; i++) {
                 const win = group.windows[i];
                 const wVal = Math.round(isUsed ? win.usedPercent : win.remainingPercent);
+                const wLevel = getHealthLevel(
+                  win.remainingPercent,
+                  settings.warningThresholdPercent,
+                  settings.criticalThresholdPercent
+                );
                 const wCd = countdowns && countdowns[group.id + '::' + i];
-                const pill = el('div', 'window-pill');
-                pill.appendChild(el('strong', '', shortenWindowLabel(win.label)));
-                pill.appendChild(el('span', '', wVal + '%'));
+
+                const block = el('div', 'window-block');
+                const wHead = el('div', 'window-head');
+                wHead.appendChild(el('span', 'window-name', shortenWindowLabel(win.label)));
+
+                const wRight = el('div', 'window-right');
                 if (wCd) {
-                  pill.appendChild(el('span', 'window-pill-muted', '· ' + wCd));
+                  wRight.appendChild(el('span', 'reset-pill', '⏳ ' + wCd));
                 }
-                winRow.appendChild(pill);
+                const pctText = isUsed ? fmt(STR.usedLabel, wVal) : fmt(STR.remainingLabel, wVal);
+                wRight.appendChild(el('span', 'window-pct', pctText + (win.remainingPercent >= 100 ? ' 🌟' : '')));
+                wHead.appendChild(wRight);
+                block.appendChild(wHead);
+
+                const track = el('div', 'progress-track slim');
+                track.setAttribute('role', 'progressbar');
+                track.setAttribute('aria-valuemin', '0');
+                track.setAttribute('aria-valuemax', '100');
+                track.setAttribute('aria-valuenow', String(wVal));
+
+                const fill = el('div', 'progress-fill health-' + wLevel);
+                fill.style.width = Math.max(0, Math.min(100, wVal)) + '%';
+                track.appendChild(fill);
+                block.appendChild(track);
+                card.appendChild(block);
               }
-              card.appendChild(winRow);
+            } else {
+              const displayVal = Math.round(isUsed ? group.usedPercent : group.remainingPercent);
+              const pctText = isUsed ? fmt(STR.usedLabel, displayVal) : fmt(STR.remainingLabel, displayVal);
+
+              const pctRow = el('div', 'pct-row');
+              pctRow.appendChild(el('span', 'pct-value', pctText + (group.remainingPercent >= 100 ? ' 🌟' : '')));
+              const cd = countdowns && countdowns[group.id];
+              if (cd) {
+                pctRow.appendChild(el('span', 'reset-pill', '⏳ ' + cd));
+              }
+              card.appendChild(pctRow);
+
+              const track = el('div', 'progress-track');
+              track.setAttribute('role', 'progressbar');
+              track.setAttribute('aria-valuemin', '0');
+              track.setAttribute('aria-valuemax', '100');
+              track.setAttribute('aria-valuenow', String(displayVal));
+
+              const fill = el('div', 'progress-fill health-' + level);
+              fill.style.width = Math.max(0, Math.min(100, displayVal)) + '%';
+              track.appendChild(fill);
+              card.appendChild(track);
             }
 
             if (group.models && group.models.length > 0) {
