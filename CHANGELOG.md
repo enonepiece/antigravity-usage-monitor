@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.1.0
+## [0.1.1]
+
+- Security hardening:
+  - Scoped `antigravityUsage.agyPath` to `application` level to prevent untrusted workspaces from overriding the CLI binary path.
+  - Restricted status bar Markdown tooltip `isTrusted` to an explicit command allowlist and escaped dynamic text (`escapeMarkdown`).
+  - Added runtime type and length validation for incoming Webview messages (`handleMessage`).
+  - Scoped GitHub Actions workflow permissions (`contents: read`) and passed `OVSX_PAT` via environment variable.
+- Added localized README documentation in 4 languages (`README.md`, `README.zh-TW.md`, `README.ja.md`, `README.ko.md`) with a Security & Privacy section.
+
+## [0.1.0]
 
 - Initial release of Antigravity Usage Monitor.
 - Added status bar quota indicator with warning/critical highlights and markdown tooltip.

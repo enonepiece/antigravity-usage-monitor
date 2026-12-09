@@ -52,7 +52,7 @@ export class SidebarViewProvider
     webviewView.webview.html = this.buildHtml(webviewView.webview);
 
     const msgSub = webviewView.webview.onDidReceiveMessage(
-      (msg: WebviewMessage) => {
+      (msg: unknown) => {
         void this.handleMessage(msg);
       }
     );
@@ -114,7 +114,11 @@ export class SidebarViewProvider
     });
   }
 
-  private async handleMessage(msg: WebviewMessage): Promise<void> {
+  private async handleMessage(rawMsg: unknown): Promise<void> {
+    if (!rawMsg || typeof rawMsg !== 'object') {
+      return;
+    }
+    const msg = rawMsg as Partial<WebviewMessage>;
     switch (msg.type) {
       case 'ready':
         await this.postState();
@@ -131,6 +135,9 @@ export class SidebarViewProvider
         await vscode.commands.executeCommand('antigravityUsage.toggleDemoMode');
         break;
       case 'pinGroup': {
+        if (typeof msg.groupId !== 'string' || msg.groupId.length > 128) {
+          return;
+        }
         const current = this.settingsManager.getSettings().pinnedGroup;
         const next = current === msg.groupId ? '' : msg.groupId;
         await this.settingsManager.updateSetting('pinnedGroup', next);

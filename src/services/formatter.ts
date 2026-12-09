@@ -7,6 +7,12 @@ import {
   QuotaHealthLevel,
 } from '../types/quota';
 
+export function escapeMarkdown(text: string): string {
+  return text
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/([\\`*_{}[\]()#+\-.!|<>])/g, '\\$1');
+}
+
 export function clampPercent(value: number): number {
   if (!Number.isFinite(value)) {
     return 0;
@@ -129,7 +135,14 @@ export function buildTooltipMarkdown(
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const vscode = require('vscode') as typeof vscodeType;
   const md = new vscode.MarkdownString('', true);
-  md.isTrusted = true;
+  md.isTrusted = {
+    enabledCommands: [
+      'antigravityUsage.refresh',
+      'antigravityUsage.openDashboard',
+      'antigravityUsage.toggleDisplayMode',
+      'antigravityUsage.toggleDemoMode',
+    ],
+  };
   md.supportThemeIcons = true;
 
   const isDemo = state.snapshot?.source === 'demo';
@@ -143,7 +156,7 @@ export function buildTooltipMarkdown(
   }
 
   if (state.error && !state.snapshot) {
-    md.appendMarkdown(`$(warning) ${state.error.message}\n\n`);
+    md.appendMarkdown(`$(warning) ${escapeMarkdown(state.error.message)}\n\n`);
     md.appendMarkdown(
       `[${vscode.l10n.t('tooltip.openDashboard')}](command:antigravityUsage.openDashboard) | [${vscode.l10n.t('error.tryDemo')}](command:antigravityUsage.toggleDemoMode)`
     );
@@ -166,7 +179,8 @@ export function buildTooltipMarkdown(
   md.appendMarkdown(`${vscode.l10n.t('tooltip.source', sourceLabel)}`);
   if (snapshot.accountLabel || snapshot.planName) {
     const meta = [snapshot.accountLabel, snapshot.planName]
-      .filter(Boolean)
+      .filter((v): v is string => Boolean(v))
+      .map((v) => escapeMarkdown(v))
       .join(' · ');
     md.appendMarkdown(` · ${meta}`);
   }
@@ -189,7 +203,7 @@ export function buildTooltipMarkdown(
         ? ' $(pin)'
         : '';
     md.appendMarkdown(
-      `| ${group.name}${pinMark} | **${pct}** | ${countdown} |\n`
+      `| ${escapeMarkdown(group.name)}${pinMark} | **${pct}** | ${countdown} |\n`
     );
   }
 

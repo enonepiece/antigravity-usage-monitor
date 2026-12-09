@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildStatusBarText,
   clampPercent,
+  escapeMarkdown,
   formatCountdown,
   formatPercentValue,
   getHealthLevel,
@@ -97,5 +98,12 @@ describe('formatter', () => {
         false
       )
     ).toBe('$(error) Claude / Partner: 95%');
+  });
+
+  it('escapeMarkdown neutralizes links, command URIs, table pipes, and newlines', () => {
+    const malicious = '[click](command:evil)\n| *bold* _it_ `code`';
+    const escaped = escapeMarkdown(malicious);
+    expect(escaped).not.toContain('\n');
+    expect(escaped).toBe('\\[click\\]\\(command:evil\\) \\| \\*bold\\* \\_it\\_ \\`code\\`');
   });
 });
