@@ -1,5 +1,7 @@
 # Antigravity Usage Monitor
 
+**English** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+
 Monitor your Antigravity AI model quota usage, reset countdowns, AI Credits, and historical usage trends directly inside VS Code and Antigravity IDE.
 
 ## Features
@@ -28,7 +30,7 @@ Monitor your Antigravity AI model quota usage, reset countdowns, AI Credits, and
 | Setting | Default | Description |
 | --- | --- | --- |
 | `antigravityUsage.dataSource` | `"auto"` | Data source: `"auto"` (tries `agy` CLI first), `"agy-cli"`, or `"demo"`. |
-| `antigravityUsage.agyPath` | `""` | Custom path to the `agy` CLI executable (leave empty to auto-detect). |
+| `antigravityUsage.agyPath` | `""` | Custom path to the `agy` CLI executable (application-scoped; leave empty to auto-detect). |
 | `antigravityUsage.displayMode` | `"remaining"` | Show `"remaining"` or `"used"` percentages. |
 | `antigravityUsage.pinnedGroup` | `""` | Model group ID pinned to the status bar (empty = lowest remaining). |
 | `antigravityUsage.refreshIntervalSeconds` | `60` | Polling interval in seconds (minimum `15`). |
@@ -37,6 +39,14 @@ Monitor your Antigravity AI model quota usage, reset countdowns, AI Credits, and
 | `antigravityUsage.criticalThresholdPercent` | `10` | Remaining % threshold for critical state & notifications. |
 | `antigravityUsage.enableNotifications` | `true` | Enable threshold alert notifications. |
 | `antigravityUsage.historyRetentionDays` | `7` | Days to retain local usage history (`1`–`30`). |
+
+## Security & Privacy
+
+- **Official CLI Only**: Executes `agy usage --json` directly via `child_process.execFile` without a shell, preventing command injection and avoiding any undocumented local ports or private APIs.
+- **Workspace Trust Protection**: `antigravityUsage.agyPath` is `application`-scoped, so untrusted workspace `.vscode/settings.json` files cannot override the executable path.
+- **Local-Only History**: Usage history is stored strictly in VS Code's `globalStorageUri` (`history.json`) with timestamps and group percentages only—no API keys, tokens, or prompts are ever stored or transmitted.
+- **Strict Webview CSP**: The sidebar dashboard enforces `default-src 'none'` with a per-session cryptographic `nonce`, zero external network requests, and safe DOM `textContent` rendering.
+- **Zero Telemetry**: This extension sends no analytics or telemetry to third-party servers.
 
 ## Publishing to Open VSX
 
