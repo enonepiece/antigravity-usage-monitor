@@ -4,6 +4,10 @@
 
 在 Antigravity IDE 與 VS Code 中即時查看 Antigravity AI 模型額度、5 小時與每週剩餘量、重設倒數時間與歷史趨勢 — 搭配療癒系水豚與小橘子介面風格。
 
+| 側邊欄儀表板 | 狀態列與懸停詳情 |
+| :---: | :---: |
+| ![側邊欄儀表板](media/screenshots/dashboard-zh-tw.png) | ![狀態列與懸停詳情](media/screenshots/tooltip-zh-tw.png) |
+
 ## 功能特色
 
 - **狀態列一目了然**：直接顯示釘選群組（或剩餘最低群組）的 **5 小時（`5h`）** 與 **每週（`W`）** 百分比，搭配綠／黃／紅警示色與懸停詳情表格。

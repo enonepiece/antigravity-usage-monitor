@@ -4,6 +4,10 @@
 
 Track your Antigravity AI model quota, 5-hour & weekly remaining limits, reset countdowns, and usage history right inside Antigravity IDE and VS Code — featuring a chill capybara & yuzu theme.
 
+| Sidebar Dashboard | Status Bar & Hover Tooltip |
+| :---: | :---: |
+| ![Sidebar Dashboard](media/screenshots/dashboard-en.png) | ![Status Bar Tooltip](media/screenshots/tooltip-en.png) |
+
 ## Features
 
 - **Status Bar at a Glance**: Displays both **5-hour (`5h`)** and **Weekly (`W`)** percentages for your pinned or lowest-remaining model group, with color-coded warning states and a rich hover tooltip.

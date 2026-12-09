@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.12]
+
+- Added localized sidebar dashboard and status bar hover tooltip screenshots to all 4 READMEs (`English`, `繁體中文`, `日本語`, `한국어`).
+
 ## [0.1.11]
 
 - Fixed narrow sidebar layout wrapping: kept header pills and buttons single-line with clean row wrapping, switched timestamp to compact 24-hour format, and moved reset countdown pills neatly beneath each progress bar so `5h` / `Weekly` labels and percentages never break across lines.
