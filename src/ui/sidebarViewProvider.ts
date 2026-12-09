@@ -1,0 +1,1023 @@
+import * as crypto from 'crypto';
+import * as vscode from 'vscode';
+import { SettingsManager } from '../config/settings';
+import { formatCountdown } from '../services/formatter';
+import { HistoryStore } from '../services/historyStore';
+import { QuotaPoller } from '../services/quotaPoller';
+import { HistoryRange } from '../types/quota';
+
+type WebviewMessage =
+  | { type: 'ready' }
+  | { type: 'refresh' }
+  | { type: 'toggleDisplayMode' }
+  | { type: 'toggleDemoMode' }
+  | { type: 'pinGroup'; groupId: string }
+  | { type: 'openSettings' }
+  | { type: 'selectHistoryRange'; range: HistoryRange }
+  | { type: 'clearHistory' };
+
+function isHistoryRange(value: unknown): value is HistoryRange {
+  return value === '6h' || value === '24h' || value === '7d';
+}
+
+export class SidebarViewProvider
+  implements vscode.WebviewViewProvider, vscode.Disposable
+{
+  public static readonly viewId = 'antigravityUsage.dashboard';
+
+  private view: vscode.WebviewView | undefined;
+  private currentRange: HistoryRange = '24h';
+  private readonly disposables: vscode.Disposable[] = [];
+
+  constructor(
+    private readonly extensionUri: vscode.Uri,
+    private readonly poller: QuotaPoller,
+    private readonly settingsManager: SettingsManager,
+    private readonly historyStore: HistoryStore
+  ) {
+    this.disposables.push(
+      this.poller.onDidUpdate(() => {
+        void this.postState();
+      })
+    );
+  }
+
+  public resolveWebviewView(webviewView: vscode.WebviewView): void {
+    this.view = webviewView;
+    webviewView.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [this.extensionUri],
+    };
+
+    webviewView.webview.html = this.buildHtml(webviewView.webview);
+
+    const msgSub = webviewView.webview.onDidReceiveMessage(
+      (msg: WebviewMessage) => {
+        void this.handleMessage(msg);
+      }
+    );
+    const visSub = webviewView.onDidChangeVisibility(() => {
+      if (webviewView.visible) {
+        void this.postState();
+      }
+    });
+    const disposeSub = webviewView.onDidDispose(() => {
+      if (this.view === webviewView) {
+        this.view = undefined;
+      }
+      msgSub.dispose();
+      visSub.dispose();
+      disposeSub.dispose();
+    });
+  }
+
+  public async postState(): Promise<void> {
+    if (!this.view) {
+      return;
+    }
+
+    const state = this.poller.getState();
+    const settings = this.settingsManager.getSettings();
+    const historySource =
+      settings.dataSource === 'demo' ? 'demo' : state.snapshot?.source;
+    const history = this.historyStore.getHistory(
+      this.currentRange,
+      historySource
+    );
+
+    const countdowns: Record<string, string> = {};
+    if (state.snapshot) {
+      for (const group of state.snapshot.groups) {
+        if (group.resetsAt) {
+          countdowns[group.id] = formatCountdown(group.resetsAt);
+        }
+        if (group.windows) {
+          for (let i = 0; i < group.windows.length; i++) {
+            const win = group.windows[i];
+            if (win.resetsAt) {
+              countdowns[`${group.id}::${i}`] = formatCountdown(win.resetsAt);
+            }
+          }
+        }
+      }
+    }
+
+    await this.view.webview.postMessage({
+      type: 'state',
+      payload: {
+        state,
+        settings,
+        history,
+        activeRange: this.currentRange,
+        countdowns,
+      },
+    });
+  }
+
+  private async handleMessage(msg: WebviewMessage): Promise<void> {
+    switch (msg.type) {
+      case 'ready':
+        await this.postState();
+        break;
+      case 'refresh':
+        await this.poller.refresh();
+        break;
+      case 'toggleDisplayMode':
+        await vscode.commands.executeCommand(
+          'antigravityUsage.toggleDisplayMode'
+        );
+        break;
+      case 'toggleDemoMode':
+        await vscode.commands.executeCommand('antigravityUsage.toggleDemoMode');
+        break;
+      case 'pinGroup': {
+        const current = this.settingsManager.getSettings().pinnedGroup;
+        const next = current === msg.groupId ? '' : msg.groupId;
+        await this.settingsManager.updateSetting('pinnedGroup', next);
+        break;
+      }
+      case 'openSettings':
+        await vscode.commands.executeCommand('antigravityUsage.openSettings');
+        break;
+      case 'selectHistoryRange':
+        if (isHistoryRange(msg.range)) {
+          this.currentRange = msg.range;
+          await this.postState();
+        }
+        break;
+      case 'clearHistory':
+        await vscode.commands.executeCommand('antigravityUsage.clearHistory');
+        await this.postState();
+        break;
+    }
+  }
+
+  private getLocalizedStrings(): Record<string, string> {
+    return {
+      title: vscode.l10n.t('dashboard.title'),
+      tabOverview: vscode.l10n.t('dashboard.tab.overview'),
+      tabHistory: vscode.l10n.t('dashboard.tab.history'),
+      lastUpdated: vscode.l10n.t('dashboard.lastUpdated', '{0}'),
+      refresh: vscode.l10n.t('dashboard.refresh'),
+      modeRemaining: vscode.l10n.t('dashboard.displayMode.remaining'),
+      modeUsed: vscode.l10n.t('dashboard.displayMode.used'),
+      demoBadge: vscode.l10n.t('dashboard.demoBadge'),
+      enableDemo: vscode.l10n.t('dashboard.enableDemo'),
+      disableDemo: vscode.l10n.t('dashboard.disableDemo'),
+      settings: vscode.l10n.t('dashboard.settings'),
+      pinGroup: vscode.l10n.t('dashboard.pinGroup'),
+      pinnedGroup: vscode.l10n.t('dashboard.pinnedGroup'),
+      remainingLabel: vscode.l10n.t('dashboard.remainingLabel', '{0}'),
+      usedLabel: vscode.l10n.t('dashboard.usedLabel', '{0}'),
+      resetsIn: vscode.l10n.t('dashboard.resetsIn', '{0}'),
+      usingCredits: vscode.l10n.t('dashboard.usingCredits'),
+      aiCreditsTitle: vscode.l10n.t('dashboard.aiCredits.title'),
+      aiCreditsEnabled: vscode.l10n.t('dashboard.aiCredits.enabled'),
+      aiCreditsDisabled: vscode.l10n.t('dashboard.aiCredits.disabled'),
+      aiCreditsRemaining: vscode.l10n.t('dashboard.aiCredits.remaining', '{0}'),
+      noGroups: vscode.l10n.t('dashboard.noGroups'),
+      loading: vscode.l10n.t('statusbar.loading'),
+      range6h: vscode.l10n.t('history.range.6h'),
+      range24h: vscode.l10n.t('history.range.24h'),
+      range7d: vscode.l10n.t('history.range.7d'),
+      allGroups: vscode.l10n.t('history.allGroups'),
+      statsMin: vscode.l10n.t('history.stats.min'),
+      statsMax: vscode.l10n.t('history.stats.max'),
+      statsDelta: vscode.l10n.t('history.stats.delta'),
+      clearHistory: vscode.l10n.t('history.clear'),
+      historyEmpty: vscode.l10n.t('history.empty'),
+      collectionNote: vscode.l10n.t('history.collectionNote'),
+      tryDemo: vscode.l10n.t('error.tryDemo'),
+      openSettings: vscode.l10n.t('error.openSettings'),
+      retry: vscode.l10n.t('error.retry'),
+      errCliNotFoundTitle: vscode.l10n.t('error.cliNotFound.title'),
+      errCliNotFoundBody: vscode.l10n.t('error.cliNotFound.body'),
+      errNotAuthTitle: vscode.l10n.t('error.notAuthenticated.title'),
+      errNotAuthBody: vscode.l10n.t('error.notAuthenticated.body'),
+      errApiKeyTitle: vscode.l10n.t('error.apiKeyMode.title'),
+      errApiKeyBody: vscode.l10n.t('error.apiKeyMode.body'),
+      errTimeoutTitle: vscode.l10n.t('error.timeout.title'),
+      errTimeoutBody: vscode.l10n.t('error.timeout.body'),
+      errParseTitle: vscode.l10n.t('error.parseError.title'),
+      errParseBody: vscode.l10n.t('error.parseError.body'),
+      errUnknownTitle: vscode.l10n.t('error.unknown.title'),
+      errUnknownBody: vscode.l10n.t('error.unknown.body'),
+    };
+  }
+
+  private buildHtml(webview: vscode.Webview): string {
+    const nonce = crypto.randomBytes(16).toString('base64');
+    const stringsJson = JSON.stringify(this.getLocalizedStrings()).replace(
+      /</g,
+      '\\u003c'
+    );
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+  <title>Antigravity Usage</title>
+  <style>
+    :root {
+      --radius: 6px;
+      --gap: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 10px;
+      color: var(--vscode-foreground);
+      background: var(--vscode-sideBar-background);
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size, 13px);
+      line-height: 1.4;
+    }
+    button {
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      border: 1px solid var(--vscode-panel-border, transparent);
+      border-radius: 4px;
+      padding: 4px 8px;
+      background: var(--vscode-button-secondaryBackground, rgba(128,128,128,0.18));
+      color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+    }
+    button:hover {
+      background: var(--vscode-button-secondaryHoverBackground, rgba(128,128,128,0.28));
+    }
+    button.primary {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+      border-color: transparent;
+    }
+    button.primary:hover {
+      background: var(--vscode-button-hoverBackground);
+    }
+    button.active {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+      border-color: transparent;
+    }
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--vscode-descriptionForeground);
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      border-radius: 4px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--vscode-badge-background);
+      color: var(--vscode-badge-foreground);
+    }
+    .badge.demo {
+      background: var(--vscode-charts-blue, #3794ff);
+      color: #ffffff;
+    }
+    .badge.credits {
+      background: var(--vscode-charts-yellow, #cca700);
+      color: #000000;
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+    .card {
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+      border-radius: var(--radius);
+      padding: 10px;
+      background: var(--vscode-editor-background, rgba(128,128,128,0.06));
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .card-title {
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .models-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .model-chip {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.3));
+      color: var(--vscode-descriptionForeground);
+    }
+    .pct-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+    .pct-value {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .reset-text {
+      font-size: 11px;
+      color: var(--vscode-descriptionForeground);
+    }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: var(--vscode-input-background, rgba(128,128,128,0.2));
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.2s ease;
+    }
+    .health-normal { background: var(--vscode-charts-green, #388a34); }
+    .health-warning { background: var(--vscode-charts-yellow, #cca700); }
+    .health-critical, .health-exhausted { background: var(--vscode-charts-red, #f14c4c); }
+    .windows-list {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--vscode-panel-border, rgba(128,128,128,0.25));
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+    }
+    .window-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--vscode-descriptionForeground);
+    }
+    .error-card {
+      border-left: 3px solid var(--vscode-charts-yellow, #cca700);
+    }
+    .error-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .error-body {
+      color: var(--vscode-descriptionForeground);
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .history-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+      border-radius: var(--radius);
+      padding: 8px 6px 6px;
+      background: var(--vscode-editor-background, rgba(128,128,128,0.06));
+    }
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.4));
+      border-radius: 4px;
+      padding: 5px 7px;
+      font-size: 11px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+      display: none;
+      z-index: 10;
+      min-width: 120px;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .stat-box {
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: var(--vscode-input-background, rgba(128,128,128,0.12));
+    }
+    .stat-label {
+      color: var(--vscode-descriptionForeground);
+      font-size: 10px;
+    }
+    .stat-val {
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .note {
+      font-size: 11px;
+      color: var(--vscode-descriptionForeground);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script nonce="${nonce}">
+    (function () {
+      const vscode = acquireVsCodeApi();
+      const STR = ${stringsJson};
+      const CHART_COLORS = [
+        'var(--vscode-charts-blue, #3794ff)',
+        'var(--vscode-charts-green, #388a34)',
+        'var(--vscode-charts-yellow, #cca700)',
+        'var(--vscode-charts-red, #f14c4c)',
+        'var(--vscode-charts-purple, #b180d7)',
+        'var(--vscode-charts-orange, #d18616)'
+      ];
+
+      let activeTab = 'overview';
+      let selectedHistoryGroup = 'all';
+      let latestPayload = null;
+
+      function fmt(template, value) {
+        return String(template || '').replace('{0}', String(value));
+      }
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function svgEl(tag, attrs) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) {
+            node.setAttribute(k, String(v));
+          }
+        }
+        return node;
+      }
+
+      function formatShortTime(iso) {
+        if (!iso) return '-';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '-';
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function formatAxisTime(iso, range) {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        if (range === '7d') {
+          return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        }
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function getHealthClass(rem, warn, crit) {
+        if (rem <= 0) return 'health-exhausted';
+        if (rem <= crit) return 'health-critical';
+        if (rem <= warn) return 'health-warning';
+        return 'health-normal';
+      }
+
+      function getErrorCopy(code) {
+        switch (code) {
+          case 'CLI_NOT_FOUND':
+            return { title: STR.errCliNotFoundTitle, body: STR.errCliNotFoundBody };
+          case 'NOT_AUTHENTICATED':
+            return { title: STR.errNotAuthTitle, body: STR.errNotAuthBody };
+          case 'API_KEY_MODE':
+            return { title: STR.errApiKeyTitle, body: STR.errApiKeyBody };
+          case 'TIMEOUT':
+            return { title: STR.errTimeoutTitle, body: STR.errTimeoutBody };
+          case 'PARSE_ERROR':
+            return { title: STR.errParseTitle, body: STR.errParseBody };
+          default:
+            return { title: STR.errUnknownTitle, body: STR.errUnknownBody };
+        }
+      }
+
+      function renderHeader(payload) {
+        const { state, settings } = payload;
+        const isDemo = settings.dataSource === 'demo' || (state.snapshot && state.snapshot.source === 'demo');
+
+        const header = el('div', 'header');
+        const top = el('div', 'header-top');
+
+        const meta = el('div', 'meta-row');
+        const updatedText = state.lastUpdatedAt
+          ? fmt(STR.lastUpdated, formatShortTime(state.lastUpdatedAt))
+          : STR.loading;
+        meta.appendChild(el('span', '', updatedText));
+        if (isDemo) {
+          meta.appendChild(el('span', 'badge demo', STR.demoBadge));
+        }
+        top.appendChild(meta);
+
+        const toolbar = el('div', 'toolbar');
+
+        const refreshBtn = el('button', '', STR.refresh);
+        refreshBtn.addEventListener('click', () => vscode.postMessage({ type: 'refresh' }));
+        toolbar.appendChild(refreshBtn);
+
+        const modeLabel = settings.displayMode === 'used' ? STR.modeUsed : STR.modeRemaining;
+        const modeBtn = el('button', '', modeLabel);
+        modeBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDisplayMode' }));
+        toolbar.appendChild(modeBtn);
+
+        const demoBtn = el('button', isDemo ? 'active' : '', isDemo ? STR.disableDemo : STR.enableDemo);
+        demoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
+        toolbar.appendChild(demoBtn);
+
+        const settingsBtn = el('button', '', STR.settings);
+        settingsBtn.addEventListener('click', () => vscode.postMessage({ type: 'openSettings' }));
+        toolbar.appendChild(settingsBtn);
+
+        header.appendChild(top);
+        header.appendChild(toolbar);
+        return header;
+      }
+
+      function renderTabs() {
+        const tabs = el('div', 'tabs');
+        const ovBtn = el('button', 'tab-btn' + (activeTab === 'overview' ? ' active' : ''), STR.tabOverview);
+        ovBtn.addEventListener('click', () => { activeTab = 'overview'; render(); });
+
+        const hiBtn = el('button', 'tab-btn' + (activeTab === 'history' ? ' active' : ''), STR.tabHistory);
+        hiBtn.addEventListener('click', () => { activeTab = 'history'; render(); });
+
+        tabs.appendChild(ovBtn);
+        tabs.appendChild(hiBtn);
+        return tabs;
+      }
+
+      function renderErrorCard(error) {
+        const copy = getErrorCopy(error.code);
+        const card = el('div', 'card error-card');
+        card.appendChild(el('div', 'error-title', copy.title));
+        card.appendChild(el('div', 'error-body', copy.body));
+
+        const row = el('div', 'btn-row');
+        const demoBtn = el('button', 'primary', STR.tryDemo);
+        demoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
+        row.appendChild(demoBtn);
+
+        const settingsBtn = el('button', '', STR.openSettings);
+        settingsBtn.addEventListener('click', () => vscode.postMessage({ type: 'openSettings' }));
+        row.appendChild(settingsBtn);
+
+        const retryBtn = el('button', '', STR.retry);
+        retryBtn.addEventListener('click', () => vscode.postMessage({ type: 'refresh' }));
+        row.appendChild(retryBtn);
+
+        card.appendChild(row);
+        return card;
+      }
+
+      function renderOverview(payload) {
+        const { state, settings, countdowns } = payload;
+        const container = el('div', 'stack');
+
+        if (state.error) {
+          container.appendChild(renderErrorCard(state.error));
+        }
+
+        const snapshot = state.snapshot;
+        if (!snapshot) {
+          if (!state.error) {
+            container.appendChild(el('div', 'card note', STR.loading));
+          }
+          return container;
+        }
+
+        if (!snapshot.groups || snapshot.groups.length === 0) {
+          container.appendChild(el('div', 'card note', STR.noGroups));
+        } else {
+          for (const group of snapshot.groups) {
+            const card = el('div', 'card');
+            const head = el('div', 'card-header');
+            head.appendChild(el('span', 'card-title', group.name));
+
+            const isPinned = settings.pinnedGroup &&
+              (settings.pinnedGroup === group.id ||
+               settings.pinnedGroup.toLowerCase() === group.name.toLowerCase());
+            const pinBtn = el('button', isPinned ? 'active' : '', isPinned ? STR.pinnedGroup : STR.pinGroup);
+            pinBtn.addEventListener('click', () => vscode.postMessage({ type: 'pinGroup', groupId: group.id }));
+            head.appendChild(pinBtn);
+            card.appendChild(head);
+
+            if (group.models && group.models.length > 0) {
+              const modelsRow = el('div', 'models-row');
+              for (const model of group.models) {
+                modelsRow.appendChild(el('span', 'model-chip', model));
+              }
+              if (group.usingCredits) {
+                modelsRow.appendChild(el('span', 'badge credits', STR.usingCredits));
+              }
+              card.appendChild(modelsRow);
+            }
+
+            const isUsed = settings.displayMode === 'used';
+            const displayVal = Math.round(isUsed ? group.usedPercent : group.remainingPercent);
+            const pctText = isUsed ? fmt(STR.usedLabel, displayVal) : fmt(STR.remainingLabel, displayVal);
+
+            const pctRow = el('div', 'pct-row');
+            pctRow.appendChild(el('span', 'pct-value', pctText));
+            const cd = countdowns && countdowns[group.id];
+            if (cd) {
+              pctRow.appendChild(el('span', 'reset-text', fmt(STR.resetsIn, cd)));
+            }
+            card.appendChild(pctRow);
+
+            const track = el('div', 'progress-track');
+            track.setAttribute('role', 'progressbar');
+            track.setAttribute('aria-valuemin', '0');
+            track.setAttribute('aria-valuemax', '100');
+            track.setAttribute('aria-valuenow', String(displayVal));
+
+            const fill = el(
+              'div',
+              'progress-fill ' + getHealthClass(group.remainingPercent, settings.warningThresholdPercent, settings.criticalThresholdPercent)
+            );
+            fill.style.width = Math.max(0, Math.min(100, displayVal)) + '%';
+            track.appendChild(fill);
+            card.appendChild(track);
+
+            if (group.windows && group.windows.length > 0) {
+              const winList = el('div', 'windows-list');
+              for (let i = 0; i < group.windows.length; i++) {
+                const win = group.windows[i];
+                const wVal = Math.round(isUsed ? win.usedPercent : win.remainingPercent);
+                const wCd = countdowns && countdowns[group.id + '::' + i];
+                const wRow = el('div', 'window-row');
+                wRow.appendChild(el('span', '', win.label + ': ' + wVal + '%'));
+                if (wCd) {
+                  wRow.appendChild(el('span', '', fmt(STR.resetsIn, wCd)));
+                }
+                winList.appendChild(wRow);
+              }
+              card.appendChild(winList);
+            }
+
+            container.appendChild(card);
+          }
+        }
+
+        if (snapshot.aiCreditsEnabled !== undefined || snapshot.aiCreditsRemaining !== undefined) {
+          const creditsCard = el('div', 'card');
+          const cHead = el('div', 'card-header');
+          cHead.appendChild(el('span', 'card-title', STR.aiCreditsTitle));
+          const enabled = snapshot.aiCreditsEnabled !== false;
+          cHead.appendChild(el('span', 'badge', enabled ? STR.aiCreditsEnabled : STR.aiCreditsDisabled));
+          creditsCard.appendChild(cHead);
+          if (snapshot.aiCreditsRemaining !== undefined) {
+            creditsCard.appendChild(el('div', 'note', fmt(STR.aiCreditsRemaining, snapshot.aiCreditsRemaining)));
+          }
+          container.appendChild(creditsCard);
+        }
+
+        return container;
+      }
+
+      function renderSvgChart(history, visibleGroupIds, groupColorMap) {
+        const samples = history.samples || [];
+        const wrap = el('div', 'chart-wrap');
+        const W = 320;
+        const H = 160;
+        const padL = 32;
+        const padR = 10;
+        const padT = 10;
+        const padB = 24;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg' });
+
+        // Horizontal gridlines & Y labels
+        for (const pct of [0, 25, 50, 75, 100]) {
+          const y = padT + plotH - (pct / 100) * plotH;
+          svg.appendChild(svgEl('line', {
+            x1: padL, y1: y, x2: W - padR, y2: y,
+            stroke: 'var(--vscode-panel-border, rgba(128,128,128,0.25))',
+            'stroke-width': 1,
+            'stroke-dasharray': pct === 0 ? '' : '2,2'
+          }));
+          const label = svgEl('text', {
+            x: padL - 4, y: y + 3,
+            'text-anchor': 'end',
+            fill: 'var(--vscode-descriptionForeground, #888)',
+            'font-size': 9
+          });
+          label.textContent = pct + '%';
+          svg.appendChild(label);
+        }
+
+        // X-axis labels
+        if (samples.length > 0) {
+          const idxs = samples.length === 1 ? [0] : [0, Math.floor((samples.length - 1) / 2), samples.length - 1];
+          const seen = new Set();
+          for (const idx of idxs) {
+            if (seen.has(idx)) continue;
+            seen.add(idx);
+            const x = samples.length === 1 ? padL + plotW / 2 : padL + (idx / (samples.length - 1)) * plotW;
+            const t = svgEl('text', {
+              x: x, y: H - 6,
+              'text-anchor': idx === 0 ? 'start' : idx === samples.length - 1 ? 'end' : 'middle',
+              fill: 'var(--vscode-descriptionForeground, #888)',
+              'font-size': 9
+            });
+            t.textContent = formatAxisTime(samples[idx].timestamp, history.range);
+            svg.appendChild(t);
+          }
+        }
+
+        // Polylines per group
+        for (const gid of visibleGroupIds) {
+          const pts = [];
+          for (let i = 0; i < samples.length; i++) {
+            const g = samples[i].groups && samples[i].groups[gid];
+            if (!g) continue;
+            const x = samples.length === 1 ? padL + plotW / 2 : padL + (i / (samples.length - 1)) * plotW;
+            const y = padT + plotH - (Math.max(0, Math.min(100, g.remainingPercent)) / 100) * plotH;
+            pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+          }
+          if (pts.length >= 2) {
+            svg.appendChild(svgEl('polyline', {
+              fill: 'none',
+              stroke: groupColorMap[gid],
+              'stroke-width': 2,
+              'stroke-linejoin': 'round',
+              'stroke-linecap': 'round',
+              points: pts.join(' ')
+            }));
+          } else if (pts.length === 1) {
+            const [cx, cy] = pts[0].split(',');
+            svg.appendChild(svgEl('circle', {
+              cx: cx, cy: cy, r: 3,
+              fill: groupColorMap[gid]
+            }));
+          }
+        }
+
+        const hoverLine = svgEl('line', {
+          x1: 0, y1: padT, x2: 0, y2: padT + plotH,
+          stroke: 'var(--vscode-foreground, #ccc)',
+          'stroke-width': 1,
+          'stroke-dasharray': '2,2',
+          style: 'display:none;'
+        });
+        svg.appendChild(hoverLine);
+
+        const tooltip = el('div', 'chart-tooltip');
+
+        svg.addEventListener('mousemove', (ev) => {
+          if (samples.length === 0) return;
+          const rect = svg.getBoundingClientRect();
+          const relX = ((ev.clientX - rect.left) / rect.width) * W;
+          if (relX < padL || relX > W - padR) {
+            hoverLine.style.display = 'none';
+            tooltip.style.display = 'none';
+            return;
+          }
+          const ratio = samples.length === 1 ? 0 : (relX - padL) / plotW;
+          const idx = Math.max(0, Math.min(samples.length - 1, Math.round(ratio * (samples.length - 1))));
+          const sample = samples[idx];
+          const snapX = samples.length === 1 ? padL + plotW / 2 : padL + (idx / (samples.length - 1)) * plotW;
+
+          hoverLine.setAttribute('x1', snapX.toFixed(1));
+          hoverLine.setAttribute('x2', snapX.toFixed(1));
+          hoverLine.style.display = 'block';
+
+          while (tooltip.firstChild) tooltip.removeChild(tooltip.firstChild);
+          tooltip.appendChild(el('div', 'note', formatShortTime(sample.timestamp)));
+          for (const gid of visibleGroupIds) {
+            const g = sample.groups && sample.groups[gid];
+            if (!g) continue;
+            const row = el('div', '', (history.groupNames[gid] || gid) + ': ' + Math.round(g.remainingPercent) + '%');
+            row.style.color = groupColorMap[gid];
+            row.style.fontWeight = '600';
+            tooltip.appendChild(row);
+          }
+
+          tooltip.style.display = 'block';
+          const leftPx = Math.min(rect.width - 130, Math.max(6, (snapX / W) * rect.width + 8));
+          tooltip.style.left = leftPx + 'px';
+          tooltip.style.top = '8px';
+        });
+
+        svg.addEventListener('mouseleave', () => {
+          hoverLine.style.display = 'none';
+          tooltip.style.display = 'none';
+        });
+
+        wrap.appendChild(svg);
+        wrap.appendChild(tooltip);
+
+        const legend = el('div', 'legend');
+        for (const gid of visibleGroupIds) {
+          const item = el('div', 'legend-item');
+          const dot = el('span', 'legend-dot');
+          dot.style.background = groupColorMap[gid];
+          item.appendChild(dot);
+          item.appendChild(el('span', '', history.groupNames[gid] || gid));
+          legend.appendChild(item);
+        }
+        wrap.appendChild(legend);
+        return wrap;
+      }
+
+      function renderHistory(payload) {
+        const { history, activeRange } = payload;
+        const container = el('div', 'stack');
+
+        const controls = el('div', 'history-controls');
+        const rangeRow = el('div', 'pill-row');
+        for (const [r, lbl] of [['6h', STR.range6h], ['24h', STR.range24h], ['7d', STR.range7d]]) {
+          const btn = el('button', activeRange === r ? 'active' : '', lbl);
+          btn.addEventListener('click', () => vscode.postMessage({ type: 'selectHistoryRange', range: r }));
+          rangeRow.appendChild(btn);
+        }
+        controls.appendChild(rangeRow);
+
+        const groupIds = history.groupIds || [];
+        if (selectedHistoryGroup !== 'all' && !groupIds.includes(selectedHistoryGroup)) {
+          selectedHistoryGroup = 'all';
+        }
+
+        if (groupIds.length > 0) {
+          const filterRow = el('div', 'pill-row');
+          const allBtn = el('button', selectedHistoryGroup === 'all' ? 'active' : '', STR.allGroups);
+          allBtn.addEventListener('click', () => { selectedHistoryGroup = 'all'; render(); });
+          filterRow.appendChild(allBtn);
+
+          for (const gid of groupIds) {
+            const btn = el('button', selectedHistoryGroup === gid ? 'active' : '', history.groupNames[gid] || gid);
+            btn.addEventListener('click', () => { selectedHistoryGroup = gid; render(); });
+            filterRow.appendChild(btn);
+          }
+          controls.appendChild(filterRow);
+        }
+        container.appendChild(controls);
+
+        if (!history.samples || history.samples.length === 0) {
+          container.appendChild(el('div', 'card note', STR.historyEmpty));
+        } else {
+          const groupColorMap = {};
+          groupIds.forEach((gid, idx) => {
+            groupColorMap[gid] = CHART_COLORS[idx % CHART_COLORS.length];
+          });
+          const visibleGroupIds = selectedHistoryGroup === 'all' ? groupIds : [selectedHistoryGroup];
+
+          container.appendChild(renderSvgChart(history, visibleGroupIds, groupColorMap));
+
+          for (const gid of visibleGroupIds) {
+            const st = history.stats && history.stats[gid];
+            if (!st) continue;
+            const card = el('div', 'card');
+            card.appendChild(el('div', 'card-title', history.groupNames[gid] || gid));
+            const grid = el('div', 'stats-grid');
+
+            const minBox = el('div', 'stat-box');
+            minBox.appendChild(el('div', 'stat-label', STR.statsMin));
+            minBox.appendChild(el('div', 'stat-val', Math.round(st.minRemaining) + '%'));
+            grid.appendChild(minBox);
+
+            const maxBox = el('div', 'stat-box');
+            maxBox.appendChild(el('div', 'stat-label', STR.statsMax));
+            maxBox.appendChild(el('div', 'stat-val', Math.round(st.maxRemaining) + '%'));
+            grid.appendChild(maxBox);
+
+            const deltaVal = Math.round(st.deltaRemaining);
+            const deltaPrefix = deltaVal > 0 ? '+' : '';
+            const deltaBox = el('div', 'stat-box');
+            deltaBox.appendChild(el('div', 'stat-label', STR.statsDelta));
+            deltaBox.appendChild(el('div', 'stat-val', deltaPrefix + deltaVal + '%'));
+            grid.appendChild(deltaBox);
+
+            card.appendChild(grid);
+            container.appendChild(card);
+          }
+        }
+
+        const footer = el('div', 'card');
+        const note = el('div', 'note', STR.collectionNote);
+        note.style.marginBottom = '8px';
+        footer.appendChild(note);
+        const clearBtn = el('button', '', STR.clearHistory);
+        clearBtn.addEventListener('click', () => vscode.postMessage({ type: 'clearHistory' }));
+        footer.appendChild(clearBtn);
+        container.appendChild(footer);
+
+        return container;
+      }
+
+      function render() {
+        const app = document.getElementById('app');
+        if (!app || !latestPayload) return;
+        while (app.firstChild) app.removeChild(app.firstChild);
+        app.appendChild(renderHeader(latestPayload));
+        app.appendChild(renderTabs());
+        app.appendChild(activeTab === 'history' ? renderHistory(latestPayload) : renderOverview(latestPayload));
+      }
+
+      window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (msg && msg.type === 'state') {
+          latestPayload = msg.payload;
+          render();
+        }
+      });
+
+      vscode.postMessage({ type: 'ready' });
+    })();
+  </script>
+</body>
+</html>`;
+  }
+
+  public dispose(): void {
+    while (this.disposables.length > 0) {
+      this.disposables.pop()?.dispose();
+    }
+  }
+}
