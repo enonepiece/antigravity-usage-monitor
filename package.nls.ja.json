@@ -12,6 +12,7 @@
   "config.title": "Antigravity 使用量モニター",
   "config.dataSource.description": "クォータのデータソース: 'auto' は agy CLI を優先し、'agy-cli' は agy CLI を必須とし、'demo' は組み込みのサンプルデータを使用します。",
   "config.agyPath.description": "agy CLI 実行ファイルのカスタムパス（任意）。空のままにすると PATH から自動検出します。",
+  "config.language.description": "UI 言語の上書き設定（'auto' で IDE の言語に従います）。",
   "config.displayMode.description": "クォータの割合を 'remaining'（残り）または 'used'（使用済み）で表示します。",
   "config.pinnedGroup.description": "ステータスバーに固定するモデルグループ ID。空の場合は残りが最も少ないグループを自動選択します。",
   "config.refreshIntervalSeconds.description": "ポーリング間隔（秒、最小 15 秒）。",

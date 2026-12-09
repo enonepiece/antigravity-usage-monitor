@@ -4,7 +4,7 @@ import { AgyCliProvider } from './providers/agyCliProvider';
 import { DemoQuotaProvider } from './providers/demoQuotaProvider';
 import { AlertService } from './services/alertService';
 import { HistoryStore } from './services/historyStore';
-import { t } from './services/i18n';
+import { setLanguageOverride, t } from './services/i18n';
 import { QuotaPoller } from './services/quotaPoller';
 import { SidebarViewProvider } from './ui/sidebarViewProvider';
 import { StatusBarController } from './ui/statusBarController';
@@ -14,6 +14,7 @@ export async function activate(
 ): Promise<void> {
   const settingsManager = new SettingsManager();
   const initialSettings = settingsManager.getSettings();
+  setLanguageOverride(initialSettings.language);
 
   const historyStore = new HistoryStore(context.globalStorageUri.fsPath);
   await historyStore.init();
@@ -40,6 +41,12 @@ export async function activate(
 
   const pollerSub = poller.onDidUpdate((state) => {
     statusBar.update(state, settingsManager.getSettings());
+  });
+
+  const settingsSub = settingsManager.onDidChange((nextSettings) => {
+    setLanguageOverride(nextSettings.language);
+    statusBar.update(poller.getState(), nextSettings);
+    void sidebarProvider.postState();
   });
 
   const webviewReg = vscode.window.registerWebviewViewProvider(
@@ -118,6 +125,7 @@ export async function activate(
     statusBar,
     sidebarProvider,
     pollerSub,
+    settingsSub,
     webviewReg,
     cmdRefresh,
     cmdOpenDashboard,

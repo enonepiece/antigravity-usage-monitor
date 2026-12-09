@@ -12,6 +12,7 @@
   "config.title": "Antigravity 사용량 모니터",
   "config.dataSource.description": "할당량 데이터 소스: 'auto'는 agy CLI를 먼저 시도하고, 'agy-cli'는 agy CLI가 필요하며, 'demo'는 내장 샘플 데이터를 사용합니다.",
   "config.agyPath.description": "agy CLI 실행 파일의 사용자 지정 경로(선택 사항). 비워 두면 PATH에서 자동으로 감지합니다.",
+  "config.language.description": "UI 언어 설정('auto'는 IDE 언어를 따릅니다).",
   "config.displayMode.description": "할당량 백분율을 'remaining'(남음) 또는 'used'(사용됨)로 표시합니다.",
   "config.pinnedGroup.description": "상태 표시줄에 고정할 모델 그룹 ID입니다. 비워 두면 남은 할당량이 가장 적은 그룹을 자동으로 선택합니다.",
   "config.refreshIntervalSeconds.description": "폴링 간격(초, 최소 15초).",

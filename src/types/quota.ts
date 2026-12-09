@@ -4,6 +4,8 @@ export type DisplayMode = 'remaining' | 'used';
 
 export type DataSourceMode = 'auto' | 'agy-cli' | 'demo';
 
+export type LanguageSetting = 'auto' | 'en' | 'zh-tw' | 'ja' | 'ko';
+
 export type HistoryRange = '6h' | '24h' | '7d';
 
 export interface QuotaWindow {
@@ -53,6 +55,7 @@ export interface QuotaErrorInfo {
 export interface ExtensionSettings {
   dataSource: DataSourceMode;
   agyPath: string;
+  language: LanguageSetting;
   displayMode: DisplayMode;
   pinnedGroup: string;
   refreshIntervalSeconds: number;

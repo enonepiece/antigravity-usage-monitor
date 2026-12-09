@@ -12,6 +12,7 @@
   "config.title": "Antigravity Usage Monitor",
   "config.dataSource.description": "Quota data source: 'auto' tries the agy CLI first, 'agy-cli' requires the agy CLI, and 'demo' uses built-in sample data.",
   "config.agyPath.description": "Optional custom path to the agy CLI executable. Leave empty to auto-detect from PATH.",
+  "config.language.description": "UI language override ('auto' follows IDE language).",
   "config.displayMode.description": "Display quota percentages as 'remaining' or 'used'.",
   "config.pinnedGroup.description": "Model group ID to pin in the status bar. Leave empty to automatically pick the lowest remaining group.",
   "config.refreshIntervalSeconds.description": "Polling interval in seconds (minimum 15 seconds).",

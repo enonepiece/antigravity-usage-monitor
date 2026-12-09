@@ -1,7 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { resolveLocale, SupportedLocale, t, tForLocale } from '../src/services/i18n';
+import {
+  resolveLocale,
+  setLanguageOverride,
+  SupportedLocale,
+  t,
+  tForLocale,
+} from '../src/services/i18n';
 
 describe('i18n', () => {
   it('resolveLocale maps IDE language tags to supported locales', () => {
@@ -30,6 +36,19 @@ describe('i18n', () => {
     expect(tForLocale('zh-tw', 'dashboard.refresh')).toBe('重新整理');
     expect(tForLocale('ja', 'dashboard.refresh')).toBe('更新');
     expect(tForLocale('ko', 'dashboard.refresh')).toBe('새로 고침');
+  });
+
+  it('setLanguageOverride switches t() output dynamically', () => {
+    try {
+      setLanguageOverride('zh-tw');
+      expect(t('dashboard.refresh')).toBe('重新整理');
+      setLanguageOverride('ja');
+      expect(t('dashboard.refresh')).toBe('更新');
+      setLanguageOverride('ko');
+      expect(t('dashboard.refresh')).toBe('새로 고침');
+    } finally {
+      setLanguageOverride('auto');
+    }
   });
 
   it('every key in bundle.l10n.json resolves to a non-key string in all 4 locales', () => {

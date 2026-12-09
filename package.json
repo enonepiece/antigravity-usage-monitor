@@ -2,7 +2,7 @@
   "name": "antigravity-usage-monitor",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "enonepiece",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -112,6 +112,18 @@
           "default": "",
           "scope": "application",
           "description": "%config.agyPath.description%"
+        },
+        "antigravityUsage.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-tw",
+            "ja",
+            "ko"
+          ],
+          "default": "auto",
+          "description": "%config.language.description%"
         },
         "antigravityUsage.displayMode": {
           "type": "string",

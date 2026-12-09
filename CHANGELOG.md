@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.5]
+
+- Redesigned sidebar dashboard with a cuter, cleaner, pill-based layout, health mood indicators, chunky rounded progress bars, compact sub-window pills, and reduced redundant text.
+- Added `antigravityUsage.language` setting (`auto`, `en`, `zh-tw`, `ja`, `ko`) with instant live switching across the sidebar dashboard and status bar.
+
 ## [0.1.4]
 
 - Enhanced the `CLI_NOT_FOUND` onboarding card in the sidebar dashboard with a 3-step `agy` CLI installation guide, OS-aware install command, one-click Copy button, and Install Guide link.

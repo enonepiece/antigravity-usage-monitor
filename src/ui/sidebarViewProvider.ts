@@ -62,11 +62,9 @@ export class SidebarViewProvider
 
     webviewView.webview.html = this.buildHtml(webviewView.webview);
 
-    const msgSub = webviewView.webview.onDidReceiveMessage(
-      (msg: unknown) => {
-        void this.handleMessage(msg);
-      }
-    );
+    const msgSub = webviewView.webview.onDidReceiveMessage((msg: unknown) => {
+      void this.handleMessage(msg);
+    });
     const visSub = webviewView.onDidChangeVisibility(() => {
       if (webviewView.visible) {
         void this.postState();
@@ -121,6 +119,7 @@ export class SidebarViewProvider
         history,
         activeRange: this.currentRange,
         countdowns,
+        strings: this.getLocalizedStrings(),
       },
     });
   }
@@ -252,13 +251,14 @@ export class SidebarViewProvider
   <title>Antigravity Usage</title>
   <style>
     :root {
-      --radius: 6px;
+      --radius: 12px;
+      --radius-sm: 8px;
       --gap: 10px;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 10px;
+      padding: 10px 12px 14px;
       color: var(--vscode-foreground);
       background: var(--vscode-sideBar-background);
       font-family: var(--vscode-font-family);
@@ -269,19 +269,24 @@ export class SidebarViewProvider
       font-family: inherit;
       font-size: 11px;
       cursor: pointer;
-      border: 1px solid var(--vscode-panel-border, transparent);
-      border-radius: 4px;
-      padding: 4px 8px;
-      background: var(--vscode-button-secondaryBackground, rgba(128,128,128,0.18));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.22));
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: var(--vscode-button-secondaryBackground, rgba(128,128,128,0.14));
       color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+      transition: transform 0.12s ease, background 0.15s ease;
     }
     button:hover {
-      background: var(--vscode-button-secondaryHoverBackground, rgba(128,128,128,0.28));
+      background: var(--vscode-button-secondaryHoverBackground, rgba(128,128,128,0.26));
+    }
+    button:active {
+      transform: scale(0.97);
     }
     button.primary {
       background: var(--vscode-button-background);
       color: var(--vscode-button-foreground);
       border-color: transparent;
+      font-weight: 600;
     }
     button.primary:hover {
       background: var(--vscode-button-hoverBackground);
@@ -290,54 +295,69 @@ export class SidebarViewProvider
       background: var(--vscode-button-background);
       color: var(--vscode-button-foreground);
       border-color: transparent;
+      font-weight: 600;
     }
-    .header {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+    .icon-btn {
+      padding: 4px 8px;
+      min-width: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 12px;
     }
-    .header-top {
+    .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      flex-wrap: wrap;
+      margin-bottom: 10px;
     }
-    .meta-row {
-      display: flex;
+    .status-pill {
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       font-size: 11px;
       color: var(--vscode-descriptionForeground);
+      background: var(--vscode-editor-background, rgba(128,128,128,0.08));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.2));
+      padding: 3px 9px;
+      border-radius: 999px;
     }
     .toolbar {
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+      gap: 4px;
     }
     .tabs {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 4px;
-      margin-bottom: 10px;
+      padding: 3px;
+      margin-bottom: 12px;
+      border-radius: 999px;
+      background: var(--vscode-editor-background, rgba(128,128,128,0.1));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.2));
     }
     .tab-btn {
-      flex: 1;
-      padding: 6px 10px;
+      padding: 5px 10px;
       font-size: 12px;
       font-weight: 600;
-      text-align: center;
-      border-radius: 4px;
+      border: none;
+      background: transparent;
+      border-radius: 999px;
+    }
+    .tab-btn.active {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
     }
     .badge {
-      display: inline-block;
-      padding: 1px 6px;
-      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
       font-size: 10px;
-      font-weight: 600;
+      font-weight: 700;
       background: var(--vscode-badge-background);
       color: var(--vscode-badge-foreground);
     }
@@ -355,11 +375,14 @@ export class SidebarViewProvider
       gap: var(--gap);
     }
     .card {
-      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.22));
       border-radius: var(--radius);
-      padding: 10px;
+      padding: 11px 12px;
       background: var(--vscode-editor-background, rgba(128,128,128,0.06));
     }
+    .card.tone-normal { border-left: 3px solid var(--vscode-charts-green, #388a34); }
+    .card.tone-warning { border-left: 3px solid var(--vscode-charts-yellow, #cca700); }
+    .card.tone-critical, .card.tone-exhausted { border-left: 3px solid var(--vscode-charts-red, #f14c4c); }
     .card-header {
       display: flex;
       align-items: center;
@@ -367,66 +390,85 @@ export class SidebarViewProvider
       gap: 6px;
       margin-bottom: 6px;
     }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
     .card-title {
-      font-weight: 600;
+      font-weight: 700;
       font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pct-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .pct-value {
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .reset-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--vscode-input-background, rgba(128,128,128,0.14));
+      color: var(--vscode-descriptionForeground);
+      white-space: nowrap;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--vscode-input-background, rgba(128,128,128,0.18));
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .health-normal { background: var(--vscode-charts-green, #388a34); }
+    .health-warning { background: var(--vscode-charts-yellow, #cca700); }
+    .health-critical, .health-exhausted { background: var(--vscode-charts-red, #f14c4c); }
+    .windows-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .window-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--vscode-input-background, rgba(128,128,128,0.1));
+      color: var(--vscode-foreground);
+    }
+    .window-pill-muted {
+      color: var(--vscode-descriptionForeground);
     }
     .models-row {
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
-      margin-bottom: 8px;
+      margin-top: 2px;
     }
     .model-chip {
       font-size: 10px;
-      padding: 1px 5px;
-      border-radius: 3px;
-      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.3));
-      color: var(--vscode-descriptionForeground);
-    }
-    .pct-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 4px;
-      font-size: 12px;
-    }
-    .pct-value {
-      font-weight: 700;
-      font-size: 14px;
-    }
-    .reset-text {
-      font-size: 11px;
-      color: var(--vscode-descriptionForeground);
-    }
-    .progress-track {
-      width: 100%;
-      height: 8px;
-      border-radius: 4px;
-      background: var(--vscode-input-background, rgba(128,128,128,0.2));
-      overflow: hidden;
-      margin-bottom: 6px;
-    }
-    .progress-fill {
-      height: 100%;
-      border-radius: 4px;
-      transition: width 0.2s ease;
-    }
-    .health-normal { background: var(--vscode-charts-green, #388a34); }
-    .health-warning { background: var(--vscode-charts-yellow, #cca700); }
-    .health-critical, .health-exhausted { background: var(--vscode-charts-red, #f14c4c); }
-    .windows-list {
-      margin-top: 6px;
-      padding-top: 6px;
-      border-top: 1px dashed var(--vscode-panel-border, rgba(128,128,128,0.25));
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 11px;
-    }
-    .window-row {
-      display: flex;
-      justify-content: space-between;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
       color: var(--vscode-descriptionForeground);
     }
     .error-card {
@@ -439,7 +481,7 @@ export class SidebarViewProvider
     .error-body {
       color: var(--vscode-descriptionForeground);
       font-size: 12px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .steps-box {
       display: flex;
@@ -447,14 +489,13 @@ export class SidebarViewProvider
       gap: 6px;
       margin-bottom: 10px;
       font-size: 11px;
-      color: var(--vscode-foreground);
     }
     .cmd-row {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 7px;
-      border-radius: 4px;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
       background: var(--vscode-textCodeBlock-background, rgba(128,128,128,0.14));
       border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
     }
@@ -473,8 +514,7 @@ export class SidebarViewProvider
     .history-controls {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-bottom: 8px;
+      gap: 6px;
     }
     .pill-row {
       display: flex;
@@ -484,7 +524,7 @@ export class SidebarViewProvider
     .chart-wrap {
       position: relative;
       width: 100%;
-      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.22));
       border-radius: var(--radius);
       padding: 8px 6px 6px;
       background: var(--vscode-editor-background, rgba(128,128,128,0.06));
@@ -499,8 +539,8 @@ export class SidebarViewProvider
       pointer-events: none;
       background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
       border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.4));
-      border-radius: 4px;
-      padding: 5px 7px;
+      border-radius: var(--radius-sm);
+      padding: 5px 8px;
       font-size: 11px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.25);
       display: none;
@@ -533,9 +573,10 @@ export class SidebarViewProvider
       font-size: 11px;
     }
     .stat-box {
-      padding: 4px 6px;
-      border-radius: 4px;
+      padding: 5px 7px;
+      border-radius: var(--radius-sm);
       background: var(--vscode-input-background, rgba(128,128,128,0.12));
+      text-align: center;
     }
     .stat-label {
       color: var(--vscode-descriptionForeground);
@@ -549,7 +590,12 @@ export class SidebarViewProvider
       font-size: 11px;
       color: var(--vscode-descriptionForeground);
     }
-    .hidden { display: none !important; }
+    .footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -557,7 +603,7 @@ export class SidebarViewProvider
   <script nonce="${nonce}">
     (function () {
       const vscode = acquireVsCodeApi();
-      const STR = ${stringsJson};
+      let STR = ${stringsJson};
       const CHART_COLORS = [
         'var(--vscode-charts-blue, #3794ff)',
         'var(--vscode-charts-green, #388a34)',
@@ -608,11 +654,27 @@ export class SidebarViewProvider
         return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       }
 
-      function getHealthClass(rem, warn, crit) {
-        if (rem <= 0) return 'health-exhausted';
-        if (rem <= crit) return 'health-critical';
-        if (rem <= warn) return 'health-warning';
-        return 'health-normal';
+      function getHealthLevel(rem, warn, crit) {
+        if (rem <= 0) return 'exhausted';
+        if (rem <= crit) return 'critical';
+        if (rem <= warn) return 'warning';
+        return 'normal';
+      }
+
+      function getMoodEmoji(level) {
+        switch (level) {
+          case 'exhausted': return '🪫';
+          case 'critical': return '🔥';
+          case 'warning': return '🌤️';
+          default: return '✨';
+        }
+      }
+
+      function shortenWindowLabel(label) {
+        const l = String(label || '');
+        if (/five\s*hour|5h/i.test(l)) return '5h';
+        if (/weekly|7d|seven\s*day/i.test(l)) return 'Weekly';
+        return l.replace(/\s*limit\s*remaining/i, '').trim() || l;
       }
 
       function getErrorCopy(code) {
@@ -636,49 +698,48 @@ export class SidebarViewProvider
         const { state, settings } = payload;
         const isDemo = settings.dataSource === 'demo' || (state.snapshot && state.snapshot.source === 'demo');
 
-        const header = el('div', 'header');
-        const top = el('div', 'header-top');
+        const top = el('div', 'top-bar');
 
-        const meta = el('div', 'meta-row');
-        const updatedText = state.lastUpdatedAt
-          ? fmt(STR.lastUpdated, formatShortTime(state.lastUpdatedAt))
-          : STR.loading;
-        meta.appendChild(el('span', '', updatedText));
+        const pill = el('div', 'status-pill');
+        pill.appendChild(el('span', '', isDemo ? '🧪' : '🐱'));
+        pill.appendChild(el('span', '', state.lastUpdatedAt ? formatShortTime(state.lastUpdatedAt) : STR.loading));
         if (isDemo) {
-          meta.appendChild(el('span', 'badge demo', STR.demoBadge));
+          pill.appendChild(el('span', 'badge demo', STR.demoBadge));
         }
-        top.appendChild(meta);
+        top.appendChild(pill);
 
         const toolbar = el('div', 'toolbar');
 
-        const refreshBtn = el('button', '', STR.refresh);
+        const refreshBtn = el('button', 'icon-btn', '↻');
+        refreshBtn.title = STR.refresh;
         refreshBtn.addEventListener('click', () => vscode.postMessage({ type: 'refresh' }));
         toolbar.appendChild(refreshBtn);
 
-        const modeLabel = settings.displayMode === 'used' ? STR.modeUsed : STR.modeRemaining;
-        const modeBtn = el('button', '', modeLabel);
+        const isUsed = settings.displayMode === 'used';
+        const modeBtn = el('button', 'icon-btn' + (isUsed ? ' active' : ''), isUsed ? STR.modeUsed : STR.modeRemaining);
         modeBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDisplayMode' }));
         toolbar.appendChild(modeBtn);
 
-        const demoBtn = el('button', isDemo ? 'active' : '', isDemo ? STR.disableDemo : STR.enableDemo);
+        const demoBtn = el('button', 'icon-btn' + (isDemo ? ' active' : ''), '🧪');
+        demoBtn.title = isDemo ? STR.disableDemo : STR.enableDemo;
         demoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
         toolbar.appendChild(demoBtn);
 
-        const settingsBtn = el('button', '', STR.settings);
+        const settingsBtn = el('button', 'icon-btn', '⚙');
+        settingsBtn.title = STR.settings;
         settingsBtn.addEventListener('click', () => vscode.postMessage({ type: 'openSettings' }));
         toolbar.appendChild(settingsBtn);
 
-        header.appendChild(top);
-        header.appendChild(toolbar);
-        return header;
+        top.appendChild(toolbar);
+        return top;
       }
 
       function renderTabs() {
         const tabs = el('div', 'tabs');
-        const ovBtn = el('button', 'tab-btn' + (activeTab === 'overview' ? ' active' : ''), STR.tabOverview);
+        const ovBtn = el('button', 'tab-btn' + (activeTab === 'overview' ? ' active' : ''), '✨ ' + STR.tabOverview);
         ovBtn.addEventListener('click', () => { activeTab = 'overview'; render(); });
 
-        const hiBtn = el('button', 'tab-btn' + (activeTab === 'history' ? ' active' : ''), STR.tabHistory);
+        const hiBtn = el('button', 'tab-btn' + (activeTab === 'history' ? ' active' : ''), '📈 ' + STR.tabHistory);
         hiBtn.addEventListener('click', () => { activeTab = 'history'; render(); });
 
         tabs.appendChild(ovBtn);
@@ -689,7 +750,7 @@ export class SidebarViewProvider
       function renderErrorCard(error) {
         const copy = getErrorCopy(error.code);
         const card = el('div', 'card error-card');
-        card.appendChild(el('div', 'error-title', copy.title));
+        card.appendChild(el('div', 'error-title', '💡 ' + copy.title));
         card.appendChild(el('div', 'error-body', copy.body));
 
         if (error.code === 'CLI_NOT_FOUND') {
@@ -709,7 +770,7 @@ export class SidebarViewProvider
         }
 
         const row = el('div', 'btn-row');
-        const demoBtn = el('button', 'primary', STR.tryDemo);
+        const demoBtn = el('button', 'primary', '🧪 ' + STR.tryDemo);
         demoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
         row.appendChild(demoBtn);
 
@@ -751,28 +812,30 @@ export class SidebarViewProvider
           container.appendChild(el('div', 'card note', STR.noGroups));
         } else {
           for (const group of snapshot.groups) {
-            const card = el('div', 'card');
+            const level = getHealthLevel(
+              group.remainingPercent,
+              settings.warningThresholdPercent,
+              settings.criticalThresholdPercent
+            );
+            const card = el('div', 'card tone-' + level);
+
             const head = el('div', 'card-header');
-            head.appendChild(el('span', 'card-title', group.name));
+            const titleWrap = el('div', 'card-title-wrap');
+            titleWrap.appendChild(el('span', '', getMoodEmoji(level)));
+            titleWrap.appendChild(el('span', 'card-title', group.name));
+            if (group.usingCredits) {
+              titleWrap.appendChild(el('span', 'badge credits', STR.usingCredits));
+            }
+            head.appendChild(titleWrap);
 
             const isPinned = settings.pinnedGroup &&
               (settings.pinnedGroup === group.id ||
                settings.pinnedGroup.toLowerCase() === group.name.toLowerCase());
-            const pinBtn = el('button', isPinned ? 'active' : '', isPinned ? STR.pinnedGroup : STR.pinGroup);
+            const pinBtn = el('button', 'icon-btn' + (isPinned ? ' active' : ''), '📌');
+            pinBtn.title = isPinned ? STR.pinnedGroup : STR.pinGroup;
             pinBtn.addEventListener('click', () => vscode.postMessage({ type: 'pinGroup', groupId: group.id }));
             head.appendChild(pinBtn);
             card.appendChild(head);
-
-            if (group.models && group.models.length > 0) {
-              const modelsRow = el('div', 'models-row');
-              for (const model of group.models) {
-                modelsRow.appendChild(el('span', 'model-chip', model));
-              }
-              if (group.usingCredits) {
-                modelsRow.appendChild(el('span', 'badge credits', STR.usingCredits));
-              }
-              card.appendChild(modelsRow);
-            }
 
             const isUsed = settings.displayMode === 'used';
             const displayVal = Math.round(isUsed ? group.usedPercent : group.remainingPercent);
@@ -782,7 +845,7 @@ export class SidebarViewProvider
             pctRow.appendChild(el('span', 'pct-value', pctText));
             const cd = countdowns && countdowns[group.id];
             if (cd) {
-              pctRow.appendChild(el('span', 'reset-text', fmt(STR.resetsIn, cd)));
+              pctRow.appendChild(el('span', 'reset-pill', '⏳ ' + cd));
             }
             card.appendChild(pctRow);
 
@@ -792,28 +855,34 @@ export class SidebarViewProvider
             track.setAttribute('aria-valuemax', '100');
             track.setAttribute('aria-valuenow', String(displayVal));
 
-            const fill = el(
-              'div',
-              'progress-fill ' + getHealthClass(group.remainingPercent, settings.warningThresholdPercent, settings.criticalThresholdPercent)
-            );
+            const fill = el('div', 'progress-fill health-' + level);
             fill.style.width = Math.max(0, Math.min(100, displayVal)) + '%';
             track.appendChild(fill);
             card.appendChild(track);
 
             if (group.windows && group.windows.length > 0) {
-              const winList = el('div', 'windows-list');
+              const winRow = el('div', 'windows-row');
               for (let i = 0; i < group.windows.length; i++) {
                 const win = group.windows[i];
                 const wVal = Math.round(isUsed ? win.usedPercent : win.remainingPercent);
                 const wCd = countdowns && countdowns[group.id + '::' + i];
-                const wRow = el('div', 'window-row');
-                wRow.appendChild(el('span', '', win.label + ': ' + wVal + '%'));
+                const pill = el('div', 'window-pill');
+                pill.appendChild(el('strong', '', shortenWindowLabel(win.label)));
+                pill.appendChild(el('span', '', wVal + '%'));
                 if (wCd) {
-                  wRow.appendChild(el('span', '', fmt(STR.resetsIn, wCd)));
+                  pill.appendChild(el('span', 'window-pill-muted', '· ' + wCd));
                 }
-                winList.appendChild(wRow);
+                winRow.appendChild(pill);
               }
-              card.appendChild(winList);
+              card.appendChild(winRow);
+            }
+
+            if (group.models && group.models.length > 0) {
+              const modelsRow = el('div', 'models-row');
+              for (const model of group.models) {
+                modelsRow.appendChild(el('span', 'model-chip', model));
+              }
+              card.appendChild(modelsRow);
             }
 
             container.appendChild(card);
@@ -823,7 +892,7 @@ export class SidebarViewProvider
         if (snapshot.aiCreditsEnabled !== undefined || snapshot.aiCreditsRemaining !== undefined) {
           const creditsCard = el('div', 'card');
           const cHead = el('div', 'card-header');
-          cHead.appendChild(el('span', 'card-title', STR.aiCreditsTitle));
+          cHead.appendChild(el('span', 'card-title', '🪙 ' + STR.aiCreditsTitle));
           const enabled = snapshot.aiCreditsEnabled !== false;
           cHead.appendChild(el('span', 'badge', enabled ? STR.aiCreditsEnabled : STR.aiCreditsDisabled));
           creditsCard.appendChild(cHead);
@@ -850,7 +919,6 @@ export class SidebarViewProvider
 
         const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg' });
 
-        // Horizontal gridlines & Y labels
         for (const pct of [0, 25, 50, 75, 100]) {
           const y = padT + plotH - (pct / 100) * plotH;
           svg.appendChild(svgEl('line', {
@@ -869,7 +937,6 @@ export class SidebarViewProvider
           svg.appendChild(label);
         }
 
-        // X-axis labels
         if (samples.length > 0) {
           const idxs = samples.length === 1 ? [0] : [0, Math.floor((samples.length - 1) / 2), samples.length - 1];
           const seen = new Set();
@@ -877,18 +944,17 @@ export class SidebarViewProvider
             if (seen.has(idx)) continue;
             seen.add(idx);
             const x = samples.length === 1 ? padL + plotW / 2 : padL + (idx / (samples.length - 1)) * plotW;
-            const t = svgEl('text', {
+            const tLabel = svgEl('text', {
               x: x, y: H - 6,
               'text-anchor': idx === 0 ? 'start' : idx === samples.length - 1 ? 'end' : 'middle',
               fill: 'var(--vscode-descriptionForeground, #888)',
               'font-size': 9
             });
-            t.textContent = formatAxisTime(samples[idx].timestamp, history.range);
-            svg.appendChild(t);
+            tLabel.textContent = formatAxisTime(samples[idx].timestamp, history.range);
+            svg.appendChild(tLabel);
           }
         }
 
-        // Polylines per group
         for (const gid of visibleGroupIds) {
           const pts = [];
           for (let i = 0; i < samples.length; i++) {
@@ -902,7 +968,7 @@ export class SidebarViewProvider
             svg.appendChild(svgEl('polyline', {
               fill: 'none',
               stroke: groupColorMap[gid],
-              'stroke-width': 2,
+              'stroke-width': 2.2,
               'stroke-linejoin': 'round',
               'stroke-linecap': 'round',
               points: pts.join(' ')
@@ -910,7 +976,7 @@ export class SidebarViewProvider
           } else if (pts.length === 1) {
             const [cx, cy] = pts[0].split(',');
             svg.appendChild(svgEl('circle', {
-              cx: cx, cy: cy, r: 3,
+              cx: cx, cy: cy, r: 3.5,
               fill: groupColorMap[gid]
             }));
           }
@@ -1056,11 +1122,9 @@ export class SidebarViewProvider
           }
         }
 
-        const footer = el('div', 'card');
-        const note = el('div', 'note', STR.collectionNote);
-        note.style.marginBottom = '8px';
-        footer.appendChild(note);
-        const clearBtn = el('button', '', STR.clearHistory);
+        const footer = el('div', 'card footer-row');
+        footer.appendChild(el('span', 'note', STR.collectionNote));
+        const clearBtn = el('button', '', '🗑 ' + STR.clearHistory);
         clearBtn.addEventListener('click', () => vscode.postMessage({ type: 'clearHistory' }));
         footer.appendChild(clearBtn);
         container.appendChild(footer);
@@ -1071,6 +1135,9 @@ export class SidebarViewProvider
       function render() {
         const app = document.getElementById('app');
         if (!app || !latestPayload) return;
+        if (latestPayload.strings) {
+          STR = latestPayload.strings;
+        }
         while (app.firstChild) app.removeChild(app.firstChild);
         app.appendChild(renderHeader(latestPayload));
         app.appendChild(renderTabs());

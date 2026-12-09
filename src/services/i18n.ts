@@ -2,6 +2,17 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 export type SupportedLocale = 'en' | 'zh-tw' | 'ja' | 'ko';
+export type LanguagePreference = 'auto' | SupportedLocale;
+
+let languageOverride: LanguagePreference = 'auto';
+
+export function setLanguageOverride(language: LanguagePreference): void {
+  languageOverride = language;
+}
+
+export function getLanguageOverride(): LanguagePreference {
+  return languageOverride;
+}
 
 const BUNDLE_FILES: Record<SupportedLocale, string> = {
   en: 'bundle.l10n.json',
@@ -96,6 +107,9 @@ export function tForLocale(
 }
 
 export function t(key: string, ...args: Array<string | number>): string {
-  const locale = resolveLocale(getCurrentLanguage());
+  const locale =
+    languageOverride !== 'auto'
+      ? languageOverride
+      : resolveLocale(getCurrentLanguage());
   return tForLocale(locale, key, ...args);
 }

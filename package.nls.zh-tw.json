@@ -12,6 +12,7 @@
   "config.title": "Antigravity 用量監控",
   "config.dataSource.description": "配額資料來源：'auto' 會先嘗試 agy CLI，'agy-cli' 僅使用 agy CLI，'demo' 使用內建示範資料。",
   "config.agyPath.description": "選填的自訂 agy CLI 執行檔路徑。留空則自動從 PATH 偵測。",
+  "config.language.description": "介面語言設定（'auto' 為自動跟隨 IDE 語系）。",
   "config.displayMode.description": "配額百分比顯示方式：'remaining'（剩餘）或 'used'（已使用）。",
   "config.pinnedGroup.description": "要釘選在狀態列的模型群組 ID。留空則自動顯示剩餘配額最低的群組。",
   "config.refreshIntervalSeconds.description": "輪詢更新間隔（秒，最少 15 秒）。",

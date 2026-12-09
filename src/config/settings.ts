@@ -3,6 +3,7 @@ import {
   DataSourceMode,
   DisplayMode,
   ExtensionSettings,
+  LanguageSetting,
 } from '../types/quota';
 
 const SECTION = 'antigravityUsage';
@@ -33,6 +34,19 @@ function normalizeDisplayMode(val: unknown): DisplayMode {
   return 'remaining';
 }
 
+function normalizeLanguage(val: unknown): LanguageSetting {
+  if (
+    val === 'auto' ||
+    val === 'en' ||
+    val === 'zh-tw' ||
+    val === 'ja' ||
+    val === 'ko'
+  ) {
+    return val;
+  }
+  return 'auto';
+}
+
 export class SettingsManager implements vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<ExtensionSettings>();
   public readonly onDidChange: vscode.Event<ExtensionSettings> =
@@ -53,6 +67,7 @@ export class SettingsManager implements vscode.Disposable {
     return {
       dataSource: normalizeDataSource(cfg.get<unknown>('dataSource')),
       agyPath: (cfg.get<string>('agyPath') ?? '').trim(),
+      language: normalizeLanguage(cfg.get<unknown>('language')),
       displayMode: normalizeDisplayMode(cfg.get<unknown>('displayMode')),
       pinnedGroup: (cfg.get<string>('pinnedGroup') ?? '').trim(),
       refreshIntervalSeconds: clampNumber(
