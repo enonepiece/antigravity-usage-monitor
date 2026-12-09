@@ -1,33 +1,31 @@
-# Antigravity Usage Monitor
+# Antigravity Usage Monitor 🍊
 
 [English](README.md) | [繁體中文](README.zh-TW.md) | **日本語** | [한국어](README.ko.md)
 
-VS Code および Antigravity IDE 内で、Antigravity AI モデルのクォータ使用状況、リセットまでのカウントダウン、AI Credits、および使用履歴トレンドをリアルタイムに監視する拡張機能です。
+Antigravity IDE や VS Code の中で、Antigravity AI モデルのクォータ、5時間・週間の上限残量、リセットカウントダウン、使用履歴をリアルタイムに確認できる拡張機能です（かわいいカピバラ＆ゆずテーマ付き）。
 
 ## 主な機能
 
-- **ステータスバー表示**：ピン留めしたグループ、または残量が最も少ないモデルグループの割合をリアルタイム表示（警告／危険カラー表示とリッチなホバーツールチップ付き）。
-- **サイドバー ダッシュボード（概要タブ）**：
-  - アクセシビリティ対応プログレスバー、リセットカウントダウン、5 時間ローリングウィンドウ／週間上限の詳細を含むモデルグループカード。
-  - 任意のモデルグループをステータスバーにピン留め可能。
-  - **残り %** と **使用済み %** の表示モードをワンクリックで切り替え。
-  - **AI Credits** ステータスカード。
-  - `agy` CLI が未検出または未サインイン時のトラブルシューティング＆デモ案内カード。
-- **使用履歴ダッシュボード（履歴タブ）**：
-  - **6時間 (`6h`)**・**24時間 (`24h`)**・**7日間 (`7d`)** に対応した純粋な SVG マルチライン・トレンドチャート。
-  - グループ絞り込みフィルター、ホバーツールチップ、グループ別サマリー統計（**最小残量**・**最大残量**・**増減**）。
-  - IDE セッション起動中にローカルへ自動収集され、保持日数設定に応じて自動整理されます。
-- **デモモード**：`agy` CLI が未インストールでも、Gemini・Claude/Partner・Fast/Image のサンプルデータと 7 日間の模擬履歴を使ってすぐに UI を体験できます。
-- **4 言語ローカライズ (i18n)**：英語 (`en`)・繁体字中国語 (`zh-tw`)・日本語 (`ja`)・韓国語 (`ko`) に対応。
+- **ステータスバーでひと目で確認**：ピン留めしたグループ（または残量が最小のグループ）の **5時間 (`5h`)** と **週間 (`W`)** の割合を常時表示。警告カラーとホバーツールチップ付き。
+- **サイドバー ダッシュボード**：
+  - **5時間**と**週間**の進捗バーを分けて表示（カウントダウンにホバーすると正確なローカルリセット時刻を表示）。
+  - よく使うモデルグループをステータスバーにピン留め可能。
+  - **残り %** と **使用済み %** をワンクリックで切り替え。
+  - ヘッダーの `🌐` ボタンで **English**・**繁體中文**・**日本語**・**한국어** を即時切替。
+  - AI Credits ステータス表示および低残量アラート通知。
+- **使用履歴ダッシュボード**：
+  - **6時間**・**24時間**・**7日間**のトレンドチャート、グループ絞り込み、統計サマリーを表示。
+  - IDE を開いている間、お使いのデバイスに自動記録されます。
 
-## 動作要件
+## はじめかた
 
-- VS Code `^1.85.0`（または Antigravity IDE などの Open VSX 互換エディタ）
-- ライブデータ取得には Antigravity CLI（`agy`）のインストールとサインインが必要です（**デモモード**はいつでも利用可能）。
+### 1. 拡張機能をインストール
+Antigravity IDE または VS Code の拡張機能マーケットプレイスから **Antigravity Usage Monitor** をインストールします。
 
-## Antigravity CLI (`agy`) のインストール方法
+### 2. Antigravity CLI (`agy`) のインストールとサインイン
+ライブのクォータ取得には公式 Antigravity CLI (`agy`) が必要です：
 
-1. **公式インストーラーを実行**：
+1. **`agy` をインストール**：
    - **Windows (PowerShell)**:
      ```powershell
      irm https://antigravity.google/cli/install.ps1 | iex
@@ -40,49 +38,33 @@ VS Code および Antigravity IDE 内で、Antigravity AI モデルのクォー�
      ```bash
      curl -fsSL https://antigravity.google/cli/install.sh | bash
      ```
-   *(インストール後に `agy` が認識されない場合は、ターミナルまたは IDE を再起動して `PATH` を更新してください。)*
-2. **インストールの確認**：
+   *(インストール後に `agy` が認識されない場合は、ターミナルまたは IDE を再起動してください。)*
+2. **確認とサインイン**：
    ```bash
    agy --version
-   ```
-3. **Google アカウントでサインイン**（クォータ監視には API キーモードではなくアカウント OAuth が必要です）：
-   ```bash
    agy
    ```
-   ブラウザの OAuth 認証を完了した後、ダッシュボードの **更新** をクリックしてください。
-4. **カスタムパス（任意）**：標準以外の場所にインストールした場合は、ユーザー設定の `antigravityUsage.agyPath` に実行ファイルパスを指定してください（例：Windows は `%LOCALAPPDATA%\agy\bin\agy.exe`、macOS/Linux は `/usr/local/bin/agy`）。
+   ブラウザで Google アカウントにサインインした後、サイドバーの **更新** をクリックしてください。
 
-> 公式ドキュメント：https://antigravity.google/docs/getting-started
+> 公式 CLI ガイド：https://antigravity.google/docs/getting-started
 
-## 拡張機能の設定
+## 設定項目
 
-| 設定項目 | デフォルト値 | 説明 |
+| 設定 | デフォルト | 説明 |
 | --- | --- | --- |
-| `antigravityUsage.dataSource` | `"auto"` | データソース：`"auto"`（`agy` CLI を優先）、`"agy-cli"`、または `"demo"`。 |
-| `antigravityUsage.agyPath` | `""` | `agy` CLI 実行ファイルのカスタムパス（アプリケーションスコープ、空欄で自動検出）。 |
+| `antigravityUsage.language` | `"auto"` | UI 言語：`"auto"`（IDE に従う）、`"en"`、`"zh-tw"`、`"ja"`、`"ko"`。 |
 | `antigravityUsage.displayMode` | `"remaining"` | `"remaining"`（残り %）または `"used"`（使用済み %）を表示。 |
-| `antigravityUsage.pinnedGroup` | `""` | ステータスバーに固定するモデルグループ ID（空欄時は最小残量グループ）。 |
-| `antigravityUsage.refreshIntervalSeconds` | `60` | ポーリング間隔（秒、最小 `15`）。 |
-| `antigravityUsage.pauseWhenUnfocused` | `true` | エディタウィンドウが非アクティブ時にバックグラウンド更新を一時停止。 |
-| `antigravityUsage.warningThresholdPercent` | `30` | 警告状態および通知をトリガーする残り % しきい値。 |
-| `antigravityUsage.criticalThresholdPercent` | `10` | 危険状態および通知をトリガーする残り % しきい値。 |
-| `antigravityUsage.enableNotifications` | `true` | しきい値アラート通知を有効化。 |
-| `antigravityUsage.historyRetentionDays` | `7` | ローカル使用履歴の保持日数（`1`–`30` 日）。 |
+| `antigravityUsage.pinnedGroup` | `""` | ステータスバーに固定するモデルグループ ID（空欄は最小残量グループ）。 |
+| `antigravityUsage.refreshIntervalSeconds` | `60` | 自動更新間隔（秒、最小 `15`）。 |
+| `antigravityUsage.pauseWhenUnfocused` | `true` | エディタが非アクティブ時にバックグラウンド更新を一時停止。 |
+| `antigravityUsage.warningThresholdPercent` | `30` | 警告表示・通知を行う残り % しきい値。 |
+| `antigravityUsage.criticalThresholdPercent` | `10` | 危険表示・通知を行う残り % しきい値。 |
+| `antigravityUsage.enableNotifications` | `true` | クォータ低下通知の有効／無効。 |
+| `antigravityUsage.historyRetentionDays` | `7` | ローカル履歴の保持日数（`1`–`30` 日）。 |
+| `antigravityUsage.agyPath` | `""` | 標準以外の場所に `agy` がある場合のカスタムパス。 |
 
-## セキュリティとプライバシー
+## プライバシーとセキュリティ
 
-- **公式 CLI のみ使用**：シェルを介さず `child_process.execFile` で `agy usage --json` を直接実行するため、コマンドインジェクションを防ぎ、非公開ローカルポートへのアクセスも行いません。
-- **ワークスペース信頼保護**：`antigravityUsage.agyPath` は `application` スコープに設定されており、信頼されていないワークスペースの `.vscode/settings.json` から実行パスを上書きできません。
-- **ローカル完結の履歴保存**：履歴データは VS Code の `globalStorageUri`（`history.json`）にタイムスタンプとグループ割合のみ保存され、API キー・トークン・プロンプト等は一切保存・送信されません。
-- **厳格な Webview CSP とテレメトリなし**：`default-src 'none'` とセッションごとの暗号学的 `nonce` を適用し、外部通信およびテレメトリ送信は一切行いません。
-
-## Open VSX への公開
-
-1. `package.json` の `publisher` と `repository.url` が Open VSX Namespace（`enonepiece`）と一致していることを確認します。
-2. GitHub リポジトリの Secrets に `OVSX_PAT`（Open VSX Personal Access Token）を設定します。
-3. バージョンタグをプッシュ（例：`git tag v0.1.0 && git push origin v0.1.0`）すると `.github/workflows/publish-open-vsx.yml` が自動公開を実行します。ローカルで公開する場合は以下を実行してください：
-
-```bash
-npm run package:vsix
-npx ovsx publish -p <YOUR_OVSX_PAT>
-```
+- **公式 CLI のみ使用**：公式 `agy` CLI のみを使用してクォータを取得し、非公開ポートへのアクセスは一切行いません。
+- **ローカル保存のみ**：使用履歴はお使いの端末内にのみ保存され、時刻と割合データのみを記録します。
+- **テレメトリなし**：認証情報・プロンプト・利用統計を外部サーバーへ送信することはありません。
