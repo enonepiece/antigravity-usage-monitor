@@ -98,6 +98,30 @@ describe('formatter', () => {
         false
       )
     ).toBe('$(error) Claude / Partner: 95%');
+
+    expect(
+      buildStatusBarText(
+        {
+          ...sampleGroups[0],
+          remainingPercent: 43,
+          usedPercent: 57,
+          windows: [
+            {
+              label: 'Weekly Limit Remaining',
+              remainingPercent: 43,
+              usedPercent: 57,
+            },
+            {
+              label: 'Five Hour Limit Remaining',
+              remainingPercent: 76,
+              usedPercent: 24,
+            },
+          ],
+        },
+        settings,
+        false
+      )
+    ).toBe('$(pulse) Gemini: 5h 76% · W 43%');
   });
 
   it('escapeMarkdown neutralizes links, command URIs, table pipes, and newlines', () => {

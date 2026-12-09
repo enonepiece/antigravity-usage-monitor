@@ -124,8 +124,18 @@ export function buildStatusBarText(
         ? '$(warning)'
         : '$(pulse)';
 
-  const pct = formatPercentValue(group, settings.displayMode);
   const suffix = isDemo ? ' (Demo)' : '';
+  const windows = group.windows ?? [];
+  const win5h = windows.find((w) => /five\s*hour|5h/i.test(w.label));
+  const winWeekly = windows.find((w) => /weekly|7d|seven\s*day/i.test(w.label));
+
+  if (win5h && winWeekly) {
+    const p5h = formatPercentValue(win5h, settings.displayMode);
+    const pW = formatPercentValue(winWeekly, settings.displayMode);
+    return `${icon} ${group.name}: 5h ${p5h} · W ${pW}${suffix}`;
+  }
+
+  const pct = formatPercentValue(group, settings.displayMode);
   return `${icon} ${group.name}: ${pct}${suffix}`;
 }
 

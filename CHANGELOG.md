@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.7]
+
+- Updated the status bar indicator to display both 5-hour (`5h`) and Weekly (`W`) percentages when available (e.g. `Gemini Models: 5h 76% · W 43%`).
+
 ## [0.1.6]
 
 - Split 5-hour and Weekly quotas into separate visual progress blocks with independent percentages, reset countdowns, and health-colored bars.
