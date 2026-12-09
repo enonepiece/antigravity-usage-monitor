@@ -72,3 +72,9 @@ Live quota data requires the official Antigravity CLI (`agy`):
 - **Official CLI Only**: Reads quota strictly through the official `agy` CLI — no private APIs or unauthorized local probing.
 - **Local-Only Data**: Usage history is saved only on your device and contains timestamps and percentages only.
 - **Zero Tracking**: No credentials, prompts, or telemetry are ever collected or sent to third-party servers.
+
+---
+
+## 👨‍💻 作者
+
+**Andrew Chen** — [LinkedIn](https://tw.linkedin.com/in/andrew-chen-a76900264)
