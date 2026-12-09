@@ -232,7 +232,7 @@ export class HistoryStore {
     const stepHours = 2;
 
     const seeded: HistorySample[] = [];
-    for (let h = totalHours; h >= 0; h -= stepHours) {
+    for (let h = totalHours - stepHours; h >= 0; h -= stepHours) {
       const ts = new Date(nowMs - h * 3600 * 1000).toISOString();
       // Create realistic 5h-like sawtooth cycles
       const cyclePos = ((totalHours - h) % 6) / 6; // 0..1
