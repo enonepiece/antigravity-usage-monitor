@@ -700,10 +700,10 @@ export class SidebarViewProvider
       const expandedModelGroups = new Set();
 
       const KAOMOJI_BY_LEVEL = {
-        normal: ['(=^･ω･^=)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '(^ω^)'],
-        warning: ['(・ω・;)', '(・_・;)', '(・へ・)'],
-        critical: ['(っ °Д °;)っ', '(>_<)', '(;_;)'],
-        exhausted: ['(×_×)', '( _ _ )..zzZ', '_(┐「ε:)_']
+        normal: ['ʕ•ᴥ•ʔ🍊', '( ˘ω˘ )🍊', 'ʕ·ᴥ·ʔ✨'],
+        warning: ['ʕ•ᴥ•;ʔ🍊', 'ʕ・_・ʔ💧', '(・ω・;)'],
+        critical: ['ʕ°Д°;ʔ🔥', 'ʕ>_<ʔ💦', 'ʕ;_;ʔ'],
+        exhausted: ['ʕ×_×ʔ🪫', 'ʕ _ _ ʔ..zzZ', '_(┐「ε:)_🍊']
       };
 
       function fmt(template, value) {
@@ -775,7 +775,7 @@ export class SidebarViewProvider
           case 'exhausted': return '🪫';
           case 'critical': return '🔥';
           case 'warning': return '🌤️';
-          default: return '✨';
+          default: return '🍊';
         }
       }
 
@@ -879,7 +879,7 @@ export class SidebarViewProvider
 
       function renderTabs() {
         const tabs = el('div', 'tabs');
-        const ovBtn = el('button', 'tab-btn' + (activeTab === 'overview' ? ' active' : ''), '✨ ' + STR.tabOverview);
+        const ovBtn = el('button', 'tab-btn' + (activeTab === 'overview' ? ' active' : ''), '🍊 ' + STR.tabOverview);
         ovBtn.addEventListener('click', () => { activeTab = 'overview'; render(); });
 
         const hiBtn = el('button', 'tab-btn' + (activeTab === 'history' ? ' active' : ''), '📈 ' + STR.tabHistory);
@@ -1280,7 +1280,7 @@ export class SidebarViewProvider
 
         if (!history.samples || history.samples.length === 0) {
           const emptyCard = el('div', 'card empty-state');
-          emptyCard.appendChild(el('div', 'empty-face', '( ˘ω˘ ) ✧'));
+          emptyCard.appendChild(el('div', 'empty-face', 'ʕ ˘ω˘ ʔ 🍊'));
           emptyCard.appendChild(el('div', 'note', STR.historyEmpty));
           container.appendChild(emptyCard);
         } else {

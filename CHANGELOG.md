@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.9]
+
+- Switched the visual theme to a chill Capybara + Yuzu (`🍊`) style, including a new 256×256 capybara energy-ring store icon (`media/icon.png`), matching capybara Activity Bar SVG (`media/activity-icon.svg`), and capybara kaomoji mascot in the sidebar.
+
 ## [0.1.8]
 
 - Replaced the extension icon (`media/icon.png`, 256×256) and Activity Bar icon (`media/activity-icon.svg`) with a cute glowing space-cat energy gauge design.
