@@ -284,6 +284,8 @@ export class SidebarViewProvider
       font-family: inherit;
       font-size: 11px;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
       border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.22));
       border-radius: 999px;
       padding: 4px 10px;
@@ -325,6 +327,7 @@ export class SidebarViewProvider
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 6px;
       margin-bottom: 10px;
     }
@@ -332,6 +335,8 @@ export class SidebarViewProvider
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      white-space: nowrap;
+      flex-shrink: 0;
       font-size: 11px;
       color: var(--vscode-descriptionForeground);
       background: var(--vscode-editor-background, rgba(128,128,128,0.08));
@@ -342,7 +347,9 @@ export class SidebarViewProvider
     .toolbar {
       display: flex;
       align-items: center;
+      flex-wrap: nowrap;
       gap: 4px;
+      flex-shrink: 0;
     }
     .tabs {
       display: grid;
@@ -355,9 +362,12 @@ export class SidebarViewProvider
       border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.2));
     }
     .tab-btn {
-      padding: 5px 10px;
+      padding: 5px 8px;
       font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       border: none;
       background: transparent;
       border-radius: 999px;
@@ -475,9 +485,10 @@ export class SidebarViewProvider
     .mascot-btn {
       cursor: pointer;
       user-select: none;
+      white-space: nowrap;
       font-size: 12px;
       font-weight: 600;
-      padding: 2px 6px;
+      padding: 1px 4px;
       border-radius: 999px;
       transition: transform 0.15s ease;
     }
@@ -497,24 +508,36 @@ export class SidebarViewProvider
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 4px 8px;
       margin-bottom: 5px;
     }
     .window-name {
       font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 4px;
     }
-    .window-right {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
     .window-pct {
       font-size: 13px;
       font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .window-meta {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 5px;
+    }
+    .reset-pill {
+      font-size: 10px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--vscode-editor-background, rgba(128,128,128,0.14));
+      color: var(--vscode-descriptionForeground);
+      white-space: nowrap;
     }
     .progress-track.slim {
       height: 8px;
@@ -674,6 +697,7 @@ export class SidebarViewProvider
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
     }
   </style>
@@ -731,7 +755,7 @@ export class SidebarViewProvider
         if (!iso) return '-';
         const d = new Date(iso);
         if (isNaN(d.getTime())) return '-';
-        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
       }
 
       function formatExactReset(iso) {
@@ -1000,16 +1024,8 @@ export class SidebarViewProvider
                 const wHead = el('div', 'window-head');
                 wHead.appendChild(el('span', 'window-name', shortenWindowLabel(win.label)));
 
-                const wRight = el('div', 'window-right');
-                if (wCd) {
-                  const resetPill = el('span', 'reset-pill', '⏳ ' + wCd);
-                  const exact = formatExactReset(win.resetsAt);
-                  if (exact) resetPill.title = fmt(STR.resetsIn, wCd) + ' · ' + exact;
-                  wRight.appendChild(resetPill);
-                }
                 const pctText = isUsed ? fmt(STR.usedLabel, wVal) : fmt(STR.remainingLabel, wVal);
-                wRight.appendChild(el('span', 'window-pct', pctText + (win.remainingPercent >= 100 ? ' 🌟' : '')));
-                wHead.appendChild(wRight);
+                wHead.appendChild(el('span', 'window-pct', pctText + (win.remainingPercent >= 100 ? ' 🌟' : '')));
                 block.appendChild(wHead);
 
                 const track = el('div', 'progress-track slim');
@@ -1022,6 +1038,16 @@ export class SidebarViewProvider
                 fill.style.width = Math.max(0, Math.min(100, wVal)) + '%';
                 track.appendChild(fill);
                 block.appendChild(track);
+
+                if (wCd) {
+                  const meta = el('div', 'window-meta');
+                  const resetPill = el('span', 'reset-pill', '⏳ ' + wCd);
+                  const exact = formatExactReset(win.resetsAt);
+                  if (exact) resetPill.title = fmt(STR.resetsIn, wCd) + ' · ' + exact;
+                  meta.appendChild(resetPill);
+                  block.appendChild(meta);
+                }
+
                 card.appendChild(block);
               }
             } else {

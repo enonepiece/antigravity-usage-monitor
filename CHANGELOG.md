@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.11]
+
+- Fixed narrow sidebar layout wrapping: kept header pills and buttons single-line with clean row wrapping, switched timestamp to compact 24-hour format, and moved reset countdown pills neatly beneath each progress bar so `5h` / `Weekly` labels and percentages never break across lines.
+
 ## [0.1.10]
 
 - Cleaned up all 4 language READMEs (`English`, `繁體中文`, `日本語`, `한국어`) to focus strictly on end-user installation, features, settings, and privacy.
