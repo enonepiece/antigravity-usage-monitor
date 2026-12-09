@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.8]
+
+- Replaced the extension icon (`media/icon.png`, 256×256) and Activity Bar icon (`media/activity-icon.svg`) with a cute glowing space-cat energy gauge design.
+- Upgraded status bar hover tooltip to show separate `5h` and `Weekly` columns with fully localized headers across all 4 languages.
+- Always sort `5h` above `Weekly` in model group cards, and show exact local reset timestamps when hovering over countdown pills.
+- Added a one-click `🌐` language switcher button in the sidebar header toolbar.
+- Made model chips collapsible (shows 2 by default with `+N ▾` expand toggle) and synced History chart & stats with `Remaining % / Used %` display mode plus a cute empty state.
+
 ## [0.1.7]
 
 - Updated the status bar indicator to display both 5-hour (`5h`) and Weekly (`W`) percentages when available (e.g. `Gemini Models: 5h 76% · W 43%`).

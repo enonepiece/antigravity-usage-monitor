@@ -3,9 +3,9 @@ import * as vscode from 'vscode';
 import { SettingsManager } from '../config/settings';
 import { formatCountdown } from '../services/formatter';
 import { HistoryStore } from '../services/historyStore';
-import { t } from '../services/i18n';
+import { resolveLocale, t } from '../services/i18n';
 import { QuotaPoller } from '../services/quotaPoller';
-import { HistoryRange } from '../types/quota';
+import { HistoryRange, LanguageSetting } from '../types/quota';
 
 type WebviewMessage =
   | { type: 'ready' }
@@ -17,7 +17,8 @@ type WebviewMessage =
   | { type: 'selectHistoryRange'; range: HistoryRange }
   | { type: 'clearHistory' }
   | { type: 'copyInstallCommand' }
-  | { type: 'openInstallDocs' };
+  | { type: 'openInstallDocs' }
+  | { type: 'cycleLanguage' };
 
 const INSTALL_DOCS_URL = 'https://antigravity.google/docs/getting-started';
 
@@ -173,6 +174,16 @@ export class SidebarViewProvider
       case 'openInstallDocs':
         await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
         break;
+      case 'cycleLanguage': {
+        const order: LanguageSetting[] = ['en', 'zh-tw', 'ja', 'ko'];
+        const curSetting = this.settingsManager.getSettings().language;
+        const effective =
+          curSetting === 'auto' ? resolveLocale(vscode.env.language) : curSetting;
+        const idx = order.indexOf(effective);
+        const next = order[(idx + 1) % order.length];
+        await this.settingsManager.updateSetting('language', next);
+        break;
+      }
     }
   }
 
@@ -189,6 +200,10 @@ export class SidebarViewProvider
       enableDemo: t('dashboard.enableDemo'),
       disableDemo: t('dashboard.disableDemo'),
       settings: t('dashboard.settings'),
+      switchLanguage: t('dashboard.switchLanguage'),
+      moreModels: t('dashboard.moreModels', '{0}'),
+      window5h: t('tooltip.window5h'),
+      windowWeekly: t('tooltip.windowWeekly'),
       pinGroup: t('dashboard.pinGroup'),
       pinnedGroup: t('dashboard.pinnedGroup'),
       remainingLabel: t('dashboard.remainingLabel', '{0}'),
@@ -518,6 +533,24 @@ export class SidebarViewProvider
       border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
       color: var(--vscode-descriptionForeground);
     }
+    .model-chip-toggle {
+      font-size: 10px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .empty-face {
+      font-size: 16px;
+      font-weight: 700;
+    }
     .error-card {
       border-left: 3px solid var(--vscode-charts-yellow, #cca700);
     }
@@ -664,6 +697,7 @@ export class SidebarViewProvider
       let selectedHistoryGroup = 'all';
       let latestPayload = null;
       let mascotIndex = 0;
+      const expandedModelGroups = new Set();
 
       const KAOMOJI_BY_LEVEL = {
         normal: ['(=^･ω･^=)', '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', '(^ω^)'],
@@ -700,6 +734,26 @@ export class SidebarViewProvider
         return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       }
 
+      function formatExactReset(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        const now = new Date();
+        const sameDay =
+          d.getFullYear() === now.getFullYear() &&
+          d.getMonth() === now.getMonth() &&
+          d.getDate() === now.getDate();
+        if (sameDay) {
+          return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        return d.toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+
       function formatAxisTime(iso, range) {
         const d = new Date(iso);
         if (isNaN(d.getTime())) return '';
@@ -727,9 +781,16 @@ export class SidebarViewProvider
 
       function shortenWindowLabel(label) {
         const l = String(label || '');
-        if (/five\\s*hour|5h/i.test(l)) return '⚡ 5h';
-        if (/weekly|7d|seven\\s*day/i.test(l)) return '📅 Weekly';
+        if (/five\\s*hour|5h/i.test(l)) return '⚡ ' + (STR.window5h || '5h');
+        if (/weekly|7d|seven\\s*day/i.test(l)) return '📅 ' + (STR.windowWeekly || 'Weekly');
         return l.replace(/\\s*limit\\s*remaining/i, '').trim() || l;
+      }
+
+      function windowSortRank(label) {
+        const l = String(label || '');
+        if (/five\\s*hour|5h/i.test(l)) return 0;
+        if (/weekly|7d|seven\\s*day/i.test(l)) return 1;
+        return 2;
       }
 
       function getOverallLevel(payload) {
@@ -801,6 +862,11 @@ export class SidebarViewProvider
           exitDemoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
           toolbar.appendChild(exitDemoBtn);
         }
+
+        const langBtn = el('button', 'icon-btn', '🌐');
+        langBtn.title = STR.switchLanguage + ' (' + (settings.language || 'auto') + ')';
+        langBtn.addEventListener('click', () => vscode.postMessage({ type: 'cycleLanguage' }));
+        toolbar.appendChild(langBtn);
 
         const settingsBtn = el('button', 'icon-btn', '⚙');
         settingsBtn.title = STR.settings;
@@ -917,15 +983,18 @@ export class SidebarViewProvider
             const isUsed = settings.displayMode === 'used';
 
             if (group.windows && group.windows.length > 0) {
-              for (let i = 0; i < group.windows.length; i++) {
-                const win = group.windows[i];
+              const indexedWindows = group.windows
+                .map((win, origIdx) => ({ win, origIdx }))
+                .sort((a, b) => windowSortRank(a.win.label) - windowSortRank(b.win.label));
+
+              for (const { win, origIdx } of indexedWindows) {
                 const wVal = Math.round(isUsed ? win.usedPercent : win.remainingPercent);
                 const wLevel = getHealthLevel(
                   win.remainingPercent,
                   settings.warningThresholdPercent,
                   settings.criticalThresholdPercent
                 );
-                const wCd = countdowns && countdowns[group.id + '::' + i];
+                const wCd = countdowns && countdowns[group.id + '::' + origIdx];
 
                 const block = el('div', 'window-block');
                 const wHead = el('div', 'window-head');
@@ -933,7 +1002,10 @@ export class SidebarViewProvider
 
                 const wRight = el('div', 'window-right');
                 if (wCd) {
-                  wRight.appendChild(el('span', 'reset-pill', '⏳ ' + wCd));
+                  const resetPill = el('span', 'reset-pill', '⏳ ' + wCd);
+                  const exact = formatExactReset(win.resetsAt);
+                  if (exact) resetPill.title = fmt(STR.resetsIn, wCd) + ' · ' + exact;
+                  wRight.appendChild(resetPill);
                 }
                 const pctText = isUsed ? fmt(STR.usedLabel, wVal) : fmt(STR.remainingLabel, wVal);
                 wRight.appendChild(el('span', 'window-pct', pctText + (win.remainingPercent >= 100 ? ' 🌟' : '')));
@@ -960,7 +1032,10 @@ export class SidebarViewProvider
               pctRow.appendChild(el('span', 'pct-value', pctText + (group.remainingPercent >= 100 ? ' 🌟' : '')));
               const cd = countdowns && countdowns[group.id];
               if (cd) {
-                pctRow.appendChild(el('span', 'reset-pill', '⏳ ' + cd));
+                const resetPill = el('span', 'reset-pill', '⏳ ' + cd);
+                const exact = formatExactReset(group.resetsAt);
+                if (exact) resetPill.title = fmt(STR.resetsIn, cd) + ' · ' + exact;
+                pctRow.appendChild(resetPill);
               }
               card.appendChild(pctRow);
 
@@ -978,8 +1053,27 @@ export class SidebarViewProvider
 
             if (group.models && group.models.length > 0) {
               const modelsRow = el('div', 'models-row');
-              for (const model of group.models) {
+              const isExpanded = expandedModelGroups.has(group.id);
+              const limit = isExpanded ? group.models.length : 2;
+              const visibleModels = group.models.slice(0, limit);
+              for (const model of visibleModels) {
                 modelsRow.appendChild(el('span', 'model-chip', model));
+              }
+              if (group.models.length > 2) {
+                const toggleChip = el(
+                  'button',
+                  'model-chip-toggle',
+                  isExpanded ? '▴' : fmt(STR.moreModels, group.models.length - 2) + ' ▾'
+                );
+                toggleChip.addEventListener('click', () => {
+                  if (expandedModelGroups.has(group.id)) {
+                    expandedModelGroups.delete(group.id);
+                  } else {
+                    expandedModelGroups.add(group.id);
+                  }
+                  render();
+                });
+                modelsRow.appendChild(toggleChip);
               }
               card.appendChild(modelsRow);
             }
@@ -1004,7 +1098,7 @@ export class SidebarViewProvider
         return container;
       }
 
-      function renderSvgChart(history, visibleGroupIds, groupColorMap) {
+      function renderSvgChart(history, visibleGroupIds, groupColorMap, isUsed) {
         const samples = history.samples || [];
         const wrap = el('div', 'chart-wrap');
         const W = 320;
@@ -1060,7 +1154,8 @@ export class SidebarViewProvider
             const g = samples[i].groups && samples[i].groups[gid];
             if (!g) continue;
             const x = samples.length === 1 ? padL + plotW / 2 : padL + (i / (samples.length - 1)) * plotW;
-            const y = padT + plotH - (Math.max(0, Math.min(100, g.remainingPercent)) / 100) * plotH;
+            const rawPct = isUsed ? g.usedPercent : g.remainingPercent;
+            const y = padT + plotH - (Math.max(0, Math.min(100, rawPct)) / 100) * plotH;
             pts.push(x.toFixed(1) + ',' + y.toFixed(1));
           }
           if (pts.length >= 2) {
@@ -1115,7 +1210,8 @@ export class SidebarViewProvider
           for (const gid of visibleGroupIds) {
             const g = sample.groups && sample.groups[gid];
             if (!g) continue;
-            const row = el('div', '', (history.groupNames[gid] || gid) + ': ' + Math.round(g.remainingPercent) + '%');
+            const rawPct = isUsed ? g.usedPercent : g.remainingPercent;
+            const row = el('div', '', (history.groupNames[gid] || gid) + ': ' + Math.round(rawPct) + '%');
             row.style.color = groupColorMap[gid];
             row.style.fontWeight = '600';
             tooltip.appendChild(row);
@@ -1149,7 +1245,8 @@ export class SidebarViewProvider
       }
 
       function renderHistory(payload) {
-        const { history, activeRange } = payload;
+        const { history, activeRange, settings } = payload;
+        const isUsed = settings && settings.displayMode === 'used';
         const container = el('div', 'stack');
 
         const controls = el('div', 'history-controls');
@@ -1182,7 +1279,10 @@ export class SidebarViewProvider
         container.appendChild(controls);
 
         if (!history.samples || history.samples.length === 0) {
-          container.appendChild(el('div', 'card note', STR.historyEmpty));
+          const emptyCard = el('div', 'card empty-state');
+          emptyCard.appendChild(el('div', 'empty-face', '( ˘ω˘ ) ✧'));
+          emptyCard.appendChild(el('div', 'note', STR.historyEmpty));
+          container.appendChild(emptyCard);
         } else {
           const groupColorMap = {};
           groupIds.forEach((gid, idx) => {
@@ -1190,7 +1290,7 @@ export class SidebarViewProvider
           });
           const visibleGroupIds = selectedHistoryGroup === 'all' ? groupIds : [selectedHistoryGroup];
 
-          container.appendChild(renderSvgChart(history, visibleGroupIds, groupColorMap));
+          container.appendChild(renderSvgChart(history, visibleGroupIds, groupColorMap, isUsed));
 
           for (const gid of visibleGroupIds) {
             const st = history.stats && history.stats[gid];
@@ -1199,17 +1299,20 @@ export class SidebarViewProvider
             card.appendChild(el('div', 'card-title', history.groupNames[gid] || gid));
             const grid = el('div', 'stats-grid');
 
+            const minVal = isUsed ? Math.round(100 - st.maxRemaining) : Math.round(st.minRemaining);
+            const maxVal = isUsed ? Math.round(100 - st.minRemaining) : Math.round(st.maxRemaining);
+            const deltaVal = isUsed ? Math.round(-st.deltaRemaining) : Math.round(st.deltaRemaining);
+
             const minBox = el('div', 'stat-box');
             minBox.appendChild(el('div', 'stat-label', STR.statsMin));
-            minBox.appendChild(el('div', 'stat-val', Math.round(st.minRemaining) + '%'));
+            minBox.appendChild(el('div', 'stat-val', minVal + '%'));
             grid.appendChild(minBox);
 
             const maxBox = el('div', 'stat-box');
             maxBox.appendChild(el('div', 'stat-label', STR.statsMax));
-            maxBox.appendChild(el('div', 'stat-val', Math.round(st.maxRemaining) + '%'));
+            maxBox.appendChild(el('div', 'stat-val', maxVal + '%'));
             grid.appendChild(maxBox);
 
-            const deltaVal = Math.round(st.deltaRemaining);
             const deltaPrefix = deltaVal > 0 ? '+' : '';
             const deltaBox = el('div', 'stat-box');
             deltaBox.appendChild(el('div', 'stat-label', STR.statsDelta));

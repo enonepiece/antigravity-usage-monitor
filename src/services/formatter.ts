@@ -197,25 +197,65 @@ export function buildTooltipMarkdown(
   }
   md.appendMarkdown(`\n\n`);
 
-  const modeLabel =
-    settings.displayMode === 'used'
-      ? t('dashboard.displayMode.used')
-      : t('dashboard.displayMode.remaining');
-  md.appendMarkdown(`| Group | ${modeLabel} | Resets |\n`);
-  md.appendMarkdown(`| :--- | :---: | :---: |\n`);
-
-  for (const group of snapshot.groups) {
-    const pct = formatPercentValue(group, settings.displayMode);
-    const countdown = formatCountdown(group.resetsAt) || '-';
-    const pinMark =
-      settings.pinnedGroup &&
-      (settings.pinnedGroup === group.id ||
-        settings.pinnedGroup.toLowerCase() === group.name.toLowerCase())
-        ? ' $(pin)'
-        : '';
-    md.appendMarkdown(
-      `| ${escapeMarkdown(group.name)}${pinMark} | **${pct}** | ${countdown} |\n`
+  const hasDualWindows = snapshot.groups.some((g) => {
+    const wins = g.windows ?? [];
+    return (
+      wins.some((w) => /five\s*hour|5h/i.test(w.label)) &&
+      wins.some((w) => /weekly|7d|seven\s*day/i.test(w.label))
     );
+  });
+
+  if (hasDualWindows) {
+    md.appendMarkdown(
+      `| ${t('tooltip.group')} | ${t('tooltip.window5h')} | ${t('tooltip.windowWeekly')} |\n`
+    );
+    md.appendMarkdown(`| :--- | :---: | :---: |\n`);
+
+    for (const group of snapshot.groups) {
+      const wins = group.windows ?? [];
+      const win5h = wins.find((w) => /five\s*hour|5h/i.test(w.label));
+      const winW = wins.find((w) => /weekly|7d|seven\s*day/i.test(w.label));
+      const pinMark =
+        settings.pinnedGroup &&
+        (settings.pinnedGroup === group.id ||
+          settings.pinnedGroup.toLowerCase() === group.name.toLowerCase())
+          ? ' $(pin)'
+          : '';
+
+      const fmtWin = (w?: { remainingPercent: number; usedPercent: number; resetsAt?: string }) => {
+        if (!w) {
+          return '-';
+        }
+        const p = formatPercentValue(w, settings.displayMode);
+        const cd = formatCountdown(w.resetsAt);
+        return cd ? `**${p}** (${cd})` : `**${p}**`;
+      };
+
+      md.appendMarkdown(
+        `| ${escapeMarkdown(group.name)}${pinMark} | ${fmtWin(win5h)} | ${fmtWin(winW)} |\n`
+      );
+    }
+  } else {
+    const modeLabel =
+      settings.displayMode === 'used'
+        ? t('dashboard.displayMode.used')
+        : t('dashboard.displayMode.remaining');
+    md.appendMarkdown(`| ${t('tooltip.group')} | ${modeLabel} | ${t('tooltip.resets')} |\n`);
+    md.appendMarkdown(`| :--- | :---: | :---: |\n`);
+
+    for (const group of snapshot.groups) {
+      const pct = formatPercentValue(group, settings.displayMode);
+      const countdown = formatCountdown(group.resetsAt) || '-';
+      const pinMark =
+        settings.pinnedGroup &&
+        (settings.pinnedGroup === group.id ||
+          settings.pinnedGroup.toLowerCase() === group.name.toLowerCase())
+          ? ' $(pin)'
+          : '';
+      md.appendMarkdown(
+        `| ${escapeMarkdown(group.name)}${pinMark} | **${pct}** | ${countdown} |\n`
+      );
+    }
   }
 
   if (snapshot.aiCreditsEnabled) {
