@@ -26,6 +26,7 @@ function getCommonInstallPaths(): string[] {
     const localAppData = process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local');
     const programFiles = process.env.ProgramFiles ?? 'C:\\Program Files';
     return [
+      path.join(localAppData, 'agy', 'bin', 'agy.exe'),
       path.join(localAppData, 'Programs', 'Antigravity', 'agy.exe'),
       path.join(localAppData, 'Programs', 'agy', 'agy.exe'),
       path.join(programFiles, 'Antigravity', 'agy.exe'),

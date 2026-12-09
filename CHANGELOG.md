@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.3]
+
+- Added full support for the real `agy 1.5.27` (`agy usage --json`) payload schema (`command.data.groups[].buckets[]`, `remaining_fraction`, `reset_time`, and model extraction from group descriptions).
+- Added `%LOCALAPPDATA%\agy\bin\agy.exe` to Windows auto-detection paths.
+
 ## [0.1.2]
 
 - Fixed an issue where raw `l10n` keys (e.g., `dashboard.refresh`, `history.empty`) were displayed in English / VS Code environments by resolving `l10n/bundle.l10n*.json` directly via `src/services/i18n.ts`.

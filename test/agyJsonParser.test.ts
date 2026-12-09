@@ -201,4 +201,85 @@ describe('parseAgyUsageJson', () => {
       }
     }
   });
+
+  it('parses real agy 1.5.27 command.data.groups[].buckets[] payload', () => {
+    const raw = JSON.stringify({
+      conversation_id: '',
+      status: 'SUCCESS',
+      command: {
+        name: 'usage',
+        data: {
+          description: 'Within each group, models share a weekly limit and a 5-hour limit.',
+          groups: [
+            {
+              name: 'Gemini Models',
+              description:
+                'Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen',
+              buckets: [
+                {
+                  id: 'gemini-weekly',
+                  name: 'Weekly Limit Remaining',
+                  window: 'weekly',
+                  remaining_fraction: 0.4260178804397583,
+                  reset_time: '2026-12-13T16:21:14Z',
+                },
+                {
+                  id: 'gemini-5h',
+                  name: 'Five Hour Limit Remaining',
+                  window: '5h',
+                  remaining_fraction: 0.7628313899040222,
+                  reset_time: '2026-12-09T05:57:26Z',
+                },
+              ],
+            },
+            {
+              name: 'Claude and GPT models',
+              description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5',
+              buckets: [
+                {
+                  id: '3p-weekly',
+                  name: 'Weekly Limit Remaining',
+                  window: 'weekly',
+                  remaining_fraction: 1,
+                },
+                {
+                  id: '3p-5h',
+                  name: 'Five Hour Limit Remaining',
+                  window: '5h',
+                  remaining_fraction: 1,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const snapshot = parseAgyUsageJson(raw, fixedNow);
+    expect(snapshot.groups).toHaveLength(2);
+
+    expect(snapshot.groups[0]).toMatchObject({
+      id: 'gemini-models',
+      name: 'Gemini Models',
+      remainingPercent: 42.6,
+      usedPercent: 57.4,
+      resetsAt: '2026-12-13T16:21:14Z',
+      models: ['Gemini 4 Neon', 'Gemini 4 Carbon', 'Gemini 4 Hydrogen'],
+    });
+    expect(snapshot.groups[0].windows).toHaveLength(2);
+    expect(snapshot.groups[0].windows?.[1]).toMatchObject({
+      label: 'Five Hour Limit Remaining',
+      remainingPercent: 76.28,
+      resetsAt: '2026-12-09T05:57:26Z',
+    });
+
+    expect(snapshot.groups[1]).toMatchObject({
+      id: 'claude-and-gpt-models',
+      name: 'Claude and GPT models',
+      remainingPercent: 100,
+      usedPercent: 0,
+      models: ['Claude Opus 5.5', 'Claude Sonnet 5.5'],
+    });
+    expect(snapshot.groups[1].windows).toHaveLength(2);
+  });
 });

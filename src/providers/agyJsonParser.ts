@@ -213,7 +213,8 @@ function parseWindow(
 
 function extractWindows(obj: JsonRecord, nowMs: number): QuotaWindow[] | undefined {
   const windows: QuotaWindow[] = [];
-  const rawList = obj.windows ?? obj.quota_windows ?? obj.quotaWindows ?? obj.limits;
+  const rawList =
+    obj.buckets ?? obj.windows ?? obj.quota_windows ?? obj.quotaWindows ?? obj.limits;
 
   if (Array.isArray(rawList)) {
     for (let i = 0; i < rawList.length; i++) {
@@ -278,7 +279,25 @@ function extractModels(obj: JsonRecord, fallbackName: string): string[] {
     }
   }
   const single = extractString(obj, ['model', 'modelId', 'model_id']);
-  return single ? [single] : [fallbackName];
+  if (single) {
+    return [single];
+  }
+
+  const desc = extractString(obj, ['description']);
+  if (desc) {
+    const match = desc.match(/models\s+within\s+this\s+group:\s*(.+)$/i);
+    if (match && match[1]) {
+      const parsed = match[1]
+        .split(',')
+        .map((m) => m.trim())
+        .filter((m) => m.length > 0);
+      if (parsed.length > 0) {
+        return parsed;
+      }
+    }
+  }
+
+  return [fallbackName];
 }
 
 function parseGroup(
@@ -313,6 +332,7 @@ function parseGroup(
 
   const windows = extractWindows(raw, nowMs);
   let percents = extractPercents(raw);
+  let minWindowResetsAt: string | undefined;
 
   if (!percents && windows && windows.length > 0) {
     // Derive group percent from most constrained window
@@ -323,6 +343,7 @@ function parseGroup(
       remainingPercent: minWindow.remainingPercent,
       usedPercent: minWindow.usedPercent,
     };
+    minWindowResetsAt = minWindow.resetsAt;
   }
 
   if (!percents) {
@@ -330,7 +351,10 @@ function parseGroup(
   }
 
   const reset = extractResetInfo(raw, nowMs);
-  const resetsAt = reset.resetsAt ?? windows?.[0]?.resetsAt;
+  const resetsAt =
+    reset.resetsAt ??
+    minWindowResetsAt ??
+    windows?.find((w) => w.resetsAt)?.resetsAt;
   const models = extractModels(raw, name);
 
   const usingCreditsRaw = raw.usingCredits ?? raw.using_credits ?? raw.overage;
@@ -404,10 +428,20 @@ function extractJsonValue(rawOutput: string): unknown {
   );
 }
 
+function unwrapRootData(root: JsonRecord): JsonRecord {
+  if (isRecord(root.command) && isRecord(root.command.data)) {
+    return root.command.data;
+  }
+  if (isRecord(root.data)) {
+    return root.data;
+  }
+  return root;
+}
+
 function extractGroupsContainer(
   root: JsonRecord
 ): { container: unknown; recognized: boolean } {
-  const candidateObj = isRecord(root.data) ? root.data : root;
+  const candidateObj = unwrapRootData(root);
   const keys = ['groups', 'model_groups', 'modelGroups', 'models', 'quotas'];
   for (const key of keys) {
     if (key in candidateObj && candidateObj[key] !== undefined) {
@@ -421,7 +455,7 @@ function extractAiCredits(root: JsonRecord): {
   aiCreditsEnabled?: boolean;
   aiCreditsRemaining?: number;
 } {
-  const source = isRecord(root.data) ? root.data : root;
+  const source = unwrapRootData(root);
   const nested = isRecord(source.aiCredits)
     ? source.aiCredits
     : isRecord(source.ai_credits)
@@ -517,7 +551,7 @@ export function parseAgyUsageJson(
     );
   }
 
-  const metaSource = isRecord(rootObj.data) ? rootObj.data : rootObj;
+  const metaSource = unwrapRootData(rootObj);
   const userObj = isRecord(metaSource.user) ? metaSource.user : undefined;
   const accountLabel =
     extractString(metaSource, [
