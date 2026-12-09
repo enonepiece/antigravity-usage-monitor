@@ -4,6 +4,7 @@ import { AgyCliProvider } from './providers/agyCliProvider';
 import { DemoQuotaProvider } from './providers/demoQuotaProvider';
 import { AlertService } from './services/alertService';
 import { HistoryStore } from './services/historyStore';
+import { t } from './services/i18n';
 import { QuotaPoller } from './services/quotaPoller';
 import { SidebarViewProvider } from './ui/sidebarViewProvider';
 import { StatusBarController } from './ui/statusBarController';
@@ -94,9 +95,9 @@ export async function activate(
   const cmdClearHistory = vscode.commands.registerCommand(
     'antigravityUsage.clearHistory',
     async () => {
-      const confirmLabel = vscode.l10n.t('history.clear');
+      const confirmLabel = t('history.clear');
       const choice = await vscode.window.showWarningMessage(
-        vscode.l10n.t('history.clearConfirm'),
+        t('history.clearConfirm'),
         { modal: true },
         confirmLabel
       );
@@ -106,7 +107,7 @@ export async function activate(
       await historyStore.clear();
       await sidebarProvider.postState();
       void vscode.window.showInformationMessage(
-        vscode.l10n.t('history.cleared')
+        t('history.cleared')
       );
     }
   );

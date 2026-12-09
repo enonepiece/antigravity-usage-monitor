@@ -5,6 +5,7 @@ import {
   QuotaSnapshot,
 } from '../types/quota';
 import { clampPercent, getHealthLevel } from './formatter';
+import { t } from './i18n';
 
 export interface QuotaAlert {
   groupId: string;
@@ -80,16 +81,16 @@ export class AlertService {
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const vscode = require('vscode') as typeof vscodeType;
-    const openLabel = vscode.l10n.t('alert.openDashboard');
+    const openLabel = t('alert.openDashboard');
 
     for (const alert of alerts) {
       const rem = Math.round(clampPercent(alert.remainingPercent));
       const localizedMsg =
         alert.level === 'exhausted'
-          ? vscode.l10n.t('alert.exhausted', alert.groupName)
+          ? t('alert.exhausted', alert.groupName)
           : alert.level === 'critical'
-            ? vscode.l10n.t('alert.critical', alert.groupName, rem)
-            : vscode.l10n.t('alert.warning', alert.groupName, rem);
+            ? t('alert.critical', alert.groupName, rem)
+            : t('alert.warning', alert.groupName, rem);
 
       const showFn =
         alert.level === 'critical' || alert.level === 'exhausted'

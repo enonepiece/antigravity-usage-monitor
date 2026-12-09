@@ -5,6 +5,7 @@ import {
   getHealthLevel,
   selectPrimaryGroup,
 } from '../services/formatter';
+import { t } from '../services/i18n';
 import { ExtensionSettings, PollerState } from '../types/quota';
 
 export class StatusBarController implements vscode.Disposable {
@@ -16,7 +17,7 @@ export class StatusBarController implements vscode.Disposable {
       100
     );
     this.item.command = 'antigravityUsage.openDashboard';
-    this.item.text = `$(sync~spin) ${vscode.l10n.t('statusbar.loading')}`;
+    this.item.text = `$(sync~spin) ${t('statusbar.loading')}`;
     this.item.show();
   }
 
@@ -24,7 +25,7 @@ export class StatusBarController implements vscode.Disposable {
     this.item.tooltip = buildTooltipMarkdown(state, settings);
 
     if (state.status === 'loading' && !state.snapshot) {
-      this.item.text = `$(sync~spin) ${vscode.l10n.t('statusbar.loading')}`;
+      this.item.text = `$(sync~spin) ${t('statusbar.loading')}`;
       this.item.backgroundColor = undefined;
       return;
     }
@@ -36,12 +37,12 @@ export class StatusBarController implements vscode.Disposable {
       ) {
         const icon =
           state.error.code === 'NOT_AUTHENTICATED' ? '$(key)' : '$(info)';
-        this.item.text = `${icon} Antigravity: ${vscode.l10n.t('statusbar.setupRequired')}`;
+        this.item.text = `${icon} Antigravity: ${t('statusbar.setupRequired')}`;
         this.item.backgroundColor = new vscode.ThemeColor(
           'statusBarItem.warningBackground'
         );
       } else {
-        this.item.text = `$(error) Antigravity: ${vscode.l10n.t('statusbar.error')}`;
+        this.item.text = `$(error) Antigravity: ${t('statusbar.error')}`;
         this.item.backgroundColor = new vscode.ThemeColor(
           'statusBarItem.errorBackground'
         );

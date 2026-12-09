@@ -6,6 +6,7 @@ import {
   PollerState,
   QuotaHealthLevel,
 } from '../types/quota';
+import { t } from './i18n';
 
 export function escapeMarkdown(text: string): string {
   return text
@@ -146,37 +147,37 @@ export function buildTooltipMarkdown(
   md.supportThemeIcons = true;
 
   const isDemo = state.snapshot?.source === 'demo';
-  const title = vscode.l10n.t('tooltip.title');
-  const titleBadge = isDemo ? vscode.l10n.t('statusbar.demoSuffix') : '';
+  const title = t('tooltip.title');
+  const titleBadge = isDemo ? t('statusbar.demoSuffix') : '';
   md.appendMarkdown(`**${title}**${titleBadge}\n\n`);
 
   if (state.status === 'loading' && !state.snapshot) {
-    md.appendMarkdown(`$(sync~spin) ${vscode.l10n.t('statusbar.loading')}\n`);
+    md.appendMarkdown(`$(sync~spin) ${t('statusbar.loading')}\n`);
     return md;
   }
 
   if (state.error && !state.snapshot) {
     md.appendMarkdown(`$(warning) ${escapeMarkdown(state.error.message)}\n\n`);
     md.appendMarkdown(
-      `[${vscode.l10n.t('tooltip.openDashboard')}](command:antigravityUsage.openDashboard) | [${vscode.l10n.t('error.tryDemo')}](command:antigravityUsage.toggleDemoMode)`
+      `[${t('tooltip.openDashboard')}](command:antigravityUsage.openDashboard) | [${t('error.tryDemo')}](command:antigravityUsage.toggleDemoMode)`
     );
     return md;
   }
 
   const snapshot = state.snapshot;
   if (!snapshot) {
-    md.appendMarkdown(`${vscode.l10n.t('dashboard.noGroups')}\n\n`);
+    md.appendMarkdown(`${t('dashboard.noGroups')}\n\n`);
     md.appendMarkdown(
-      `[${vscode.l10n.t('tooltip.refresh')}](command:antigravityUsage.refresh)`
+      `[${t('tooltip.refresh')}](command:antigravityUsage.refresh)`
     );
     return md;
   }
 
   const sourceLabel =
     snapshot.source === 'demo'
-      ? vscode.l10n.t('tooltip.sourceDemo')
-      : vscode.l10n.t('tooltip.sourceCli');
-  md.appendMarkdown(`${vscode.l10n.t('tooltip.source', sourceLabel)}`);
+      ? t('tooltip.sourceDemo')
+      : t('tooltip.sourceCli');
+  md.appendMarkdown(`${t('tooltip.source', sourceLabel)}`);
   if (snapshot.accountLabel || snapshot.planName) {
     const meta = [snapshot.accountLabel, snapshot.planName]
       .filter((v): v is string => Boolean(v))
@@ -188,8 +189,8 @@ export function buildTooltipMarkdown(
 
   const modeLabel =
     settings.displayMode === 'used'
-      ? vscode.l10n.t('dashboard.displayMode.used')
-      : vscode.l10n.t('dashboard.displayMode.remaining');
+      ? t('dashboard.displayMode.used')
+      : t('dashboard.displayMode.remaining');
   md.appendMarkdown(`| Group | ${modeLabel} | Resets |\n`);
   md.appendMarkdown(`| :--- | :---: | :---: |\n`);
 
@@ -210,13 +211,13 @@ export function buildTooltipMarkdown(
   if (snapshot.aiCreditsEnabled) {
     const creditsText =
       snapshot.aiCreditsRemaining !== undefined
-        ? vscode.l10n.t('tooltip.aiCredits', snapshot.aiCreditsRemaining)
-        : `${vscode.l10n.t('dashboard.aiCredits.title')}: ${vscode.l10n.t('dashboard.aiCredits.enabled')}`;
+        ? t('tooltip.aiCredits', snapshot.aiCreditsRemaining)
+        : `${t('dashboard.aiCredits.title')}: ${t('dashboard.aiCredits.enabled')}`;
     md.appendMarkdown(`\n$(sparkle) ${creditsText}\n`);
   }
 
   md.appendMarkdown(
-    `\n---\n[$(refresh) ${vscode.l10n.t('tooltip.refresh')}](command:antigravityUsage.refresh) · [$(dashboard) ${vscode.l10n.t('tooltip.openDashboard')}](command:antigravityUsage.openDashboard) · [$(arrow-swap) ${settings.displayMode === 'used' ? vscode.l10n.t('dashboard.displayMode.remaining') : vscode.l10n.t('dashboard.displayMode.used')}](command:antigravityUsage.toggleDisplayMode)`
+    `\n---\n[$(refresh) ${t('tooltip.refresh')}](command:antigravityUsage.refresh) · [$(dashboard) ${t('tooltip.openDashboard')}](command:antigravityUsage.openDashboard) · [$(arrow-swap) ${settings.displayMode === 'used' ? t('dashboard.displayMode.remaining') : t('dashboard.displayMode.used')}](command:antigravityUsage.toggleDisplayMode)`
   );
 
   return md;

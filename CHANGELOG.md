@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2]
+
+- Fixed an issue where raw `l10n` keys (e.g., `dashboard.refresh`, `history.empty`) were displayed in English / VS Code environments by resolving `l10n/bundle.l10n*.json` directly via `src/services/i18n.ts`.
+
 ## [0.1.1]
 
 - Security hardening:
