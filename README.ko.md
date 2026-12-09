@@ -23,7 +23,36 @@ VS Code 및 Antigravity IDE 내부에서 Antigravity AI 모델 할당량 사용�
 ## 요구 사항
 
 - VS Code `^1.85.0` (또는 Antigravity IDE 등 Open VSX 호환 에디터)
-- 실시간 데이터 조회를 위한 Antigravity CLI(`agy`) 설치 및 로그인(`agy login`) — 또는 언제든지 **데모 모드** 사용 가능.
+- 실시간 데이터 조회를 위한 Antigravity CLI(`agy`) 설치 및 로그인 — 또는 언제든지 **데모 모드** 사용 가능.
+
+## Antigravity CLI (`agy`) 설치 방법
+
+1. **공식 설치 스크립트 실행**:
+   - **Windows (PowerShell)**:
+     ```powershell
+     irm https://antigravity.google/cli/install.ps1 | iex
+     ```
+   - **Windows (CMD)**:
+     ```cmd
+     curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd
+     ```
+   - **macOS / Linux**:
+     ```bash
+     curl -fsSL https://antigravity.google/cli/install.sh | bash
+     ```
+   *(설치 후 `agy` 명령이 바로 인식되지 않으면 터미널 또는 IDE를 다시 시작하여 `PATH`를 갱신하세요.)*
+2. **설치 확인**:
+   ```bash
+   agy --version
+   ```
+3. **Google 계정으로 로그인** (할당량 모니터링은 API 키 모드가 아닌 계정 OAuth 로그인이 필요합니다):
+   ```bash
+   agy
+   ```
+   브라우저에서 OAuth 인증을 완료한 뒤 대시보드의 **새로 고침**을 클릭하세요.
+4. **사용자 지정 경로 (선택 사항)**: 기본 경로가 아닌 위치에 설치한 경우 사용자 설정의 `antigravityUsage.agyPath`에 실행 파일 경로를 입력하세요(예: Windows는 `%LOCALAPPDATA%\agy\bin\agy.exe`, macOS/Linux는 `/usr/local/bin/agy`).
+
+> 공식 문서: https://antigravity.google/docs/getting-started
 
 ## 확장 프로그램 설정
 

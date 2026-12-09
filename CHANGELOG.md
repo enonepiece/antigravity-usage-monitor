@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.4]
+
+- Enhanced the `CLI_NOT_FOUND` onboarding card in the sidebar dashboard with a 3-step `agy` CLI installation guide, OS-aware install command, one-click Copy button, and Install Guide link.
+- Added full `agy` CLI installation instructions (Windows PowerShell/CMD, macOS/Linux, verification, and OAuth sign-in) across all 4 READMEs (`README.md`, `README.zh-TW.md`, `README.ja.md`, `README.ko.md`).
+
 ## [0.1.3]
 
 - Added full support for the real `agy 1.5.27` (`agy usage --json`) payload schema (`command.data.groups[].buckets[]`, `remaining_fraction`, `reset_time`, and model extraction from group descriptions).

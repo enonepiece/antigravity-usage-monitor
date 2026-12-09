@@ -23,7 +23,36 @@ VS Code および Antigravity IDE 内で、Antigravity AI モデルのクォー�
 ## 動作要件
 
 - VS Code `^1.85.0`（または Antigravity IDE などの Open VSX 互換エディタ）
-- ライブデータ取得には Antigravity CLI（`agy`）のインストールとサインイン（`agy login`）が必要です（**デモモード**はいつでも利用可能）。
+- ライブデータ取得には Antigravity CLI（`agy`）のインストールとサインインが必要です（**デモモード**はいつでも利用可能）。
+
+## Antigravity CLI (`agy`) のインストール方法
+
+1. **公式インストーラーを実行**：
+   - **Windows (PowerShell)**:
+     ```powershell
+     irm https://antigravity.google/cli/install.ps1 | iex
+     ```
+   - **Windows (CMD)**:
+     ```cmd
+     curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd
+     ```
+   - **macOS / Linux**:
+     ```bash
+     curl -fsSL https://antigravity.google/cli/install.sh | bash
+     ```
+   *(インストール後に `agy` が認識されない場合は、ターミナルまたは IDE を再起動して `PATH` を更新してください。)*
+2. **インストールの確認**：
+   ```bash
+   agy --version
+   ```
+3. **Google アカウントでサインイン**（クォータ監視には API キーモードではなくアカウント OAuth が必要です）：
+   ```bash
+   agy
+   ```
+   ブラウザの OAuth 認証を完了した後、ダッシュボードの **更新** をクリックしてください。
+4. **カスタムパス（任意）**：標準以外の場所にインストールした場合は、ユーザー設定の `antigravityUsage.agyPath` に実行ファイルパスを指定してください（例：Windows は `%LOCALAPPDATA%\agy\bin\agy.exe`、macOS/Linux は `/usr/local/bin/agy`）。
+
+> 公式ドキュメント：https://antigravity.google/docs/getting-started
 
 ## 拡張機能の設定
 

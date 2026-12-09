@@ -23,7 +23,36 @@
 ## 系統需求
 
 - VS Code `^1.85.0`（或相容 Open VSX 的編輯器，如 Antigravity IDE）
-- 已安裝並登入 Antigravity CLI（`agy login`）以取得即時額度資料；亦可隨時啟用 **Demo 模式** 預覽。
+- 已安裝並登入 Antigravity CLI（`agy`）以取得即時額度資料；亦可隨時啟用 **Demo 模式** 預覽。
+
+## 安裝 Antigravity CLI (`agy`)
+
+1. **執行官方安裝指令**：
+   - **Windows (PowerShell)**：
+     ```powershell
+     irm https://antigravity.google/cli/install.ps1 | iex
+     ```
+   - **Windows (CMD)**：
+     ```cmd
+     curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd
+     ```
+   - **macOS / Linux**：
+     ```bash
+     curl -fsSL https://antigravity.google/cli/install.sh | bash
+     ```
+   *(若安裝後系統尚未識別 `agy`，請重新啟動終端機或 IDE 以更新 `PATH`。)*
+2. **驗證安裝**：
+   ```bash
+   agy --version
+   ```
+3. **登入 Google 帳號**（額度查詢需使用帳號 OAuth 登入，不支援 Gemini API 金鑰模式）：
+   ```bash
+   agy
+   ```
+   依畫面指示完成瀏覽器 OAuth 驗證後，回到擴充套件儀表板點擊 **重新整理** 即可。
+4. **自訂路徑（選填）**：若安裝於非預設目錄，請於使用者設定填入 `antigravityUsage.agyPath`（例如 Windows 的 `%LOCALAPPDATA%\agy\bin\agy.exe` 或 macOS/Linux 的 `/usr/local/bin/agy`）。
+
+> 官方說明文件：https://antigravity.google/docs/getting-started
 
 ## 擴充套件設定
 

@@ -23,7 +23,36 @@ Monitor your Antigravity AI model quota usage, reset countdowns, AI Credits, and
 ## Requirements
 
 - VS Code `^1.85.0` (or compatible Open VSX IDE such as Antigravity IDE)
-- Antigravity CLI (`agy`) installed and signed in (`agy login`) for live quota data — or use **Demo Mode** at any time.
+- Antigravity CLI (`agy`) installed and signed in for live quota data — or use **Demo Mode** at any time.
+
+## Installing Antigravity CLI (`agy`)
+
+1. **Install `agy` using the official installer**:
+   - **Windows (PowerShell)**:
+     ```powershell
+     irm https://antigravity.google/cli/install.ps1 | iex
+     ```
+   - **Windows (CMD)**:
+     ```cmd
+     curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd
+     ```
+   - **macOS / Linux**:
+     ```bash
+     curl -fsSL https://antigravity.google/cli/install.sh | bash
+     ```
+   *(Restart your terminal/IDE if `agy` is not immediately recognized in `PATH`.)*
+2. **Verify installation**:
+   ```bash
+   agy --version
+   ```
+3. **Sign in with your Google account** (quota monitoring requires account OAuth rather than Gemini API Key mode):
+   ```bash
+   agy
+   ```
+   Follow the browser OAuth prompt to complete sign-in, then click **Refresh** in the extension dashboard.
+4. **Custom path (optional)**: If `agy` is installed in a non-default location, set `antigravityUsage.agyPath` in User Settings (e.g., `%LOCALAPPDATA%\agy\bin\agy.exe` on Windows or `/usr/local/bin/agy` on macOS/Linux).
+
+> Official documentation: https://antigravity.google/docs/getting-started
 
 ## Extension Settings
 

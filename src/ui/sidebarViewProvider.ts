@@ -15,7 +15,17 @@ type WebviewMessage =
   | { type: 'pinGroup'; groupId: string }
   | { type: 'openSettings' }
   | { type: 'selectHistoryRange'; range: HistoryRange }
-  | { type: 'clearHistory' };
+  | { type: 'clearHistory' }
+  | { type: 'copyInstallCommand' }
+  | { type: 'openInstallDocs' };
+
+const INSTALL_DOCS_URL = 'https://antigravity.google/docs/getting-started';
+
+function getInstallCommand(): string {
+  return process.platform === 'win32'
+    ? 'irm https://antigravity.google/cli/install.ps1 | iex'
+    : 'curl -fsSL https://antigravity.google/cli/install.sh | bash';
+}
 
 function isHistoryRange(value: unknown): value is HistoryRange {
   return value === '6h' || value === '24h' || value === '7d';
@@ -157,6 +167,13 @@ export class SidebarViewProvider
         await vscode.commands.executeCommand('antigravityUsage.clearHistory');
         await this.postState();
         break;
+      case 'copyInstallCommand':
+        await vscode.env.clipboard.writeText(getInstallCommand());
+        void vscode.window.showInformationMessage(t('error.cliNotFound.copied'));
+        break;
+      case 'openInstallDocs':
+        await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+        break;
     }
   }
 
@@ -200,6 +217,12 @@ export class SidebarViewProvider
       retry: t('error.retry'),
       errCliNotFoundTitle: t('error.cliNotFound.title'),
       errCliNotFoundBody: t('error.cliNotFound.body'),
+      errCliStep1: t('error.cliNotFound.step1'),
+      errCliStep2: t('error.cliNotFound.step2'),
+      errCliStep3: t('error.cliNotFound.step3'),
+      errCliDocs: t('error.cliNotFound.docs'),
+      errCliCopyCmd: t('error.cliNotFound.copyCmd'),
+      installCommand: getInstallCommand(),
       errNotAuthTitle: t('error.notAuthenticated.title'),
       errNotAuthBody: t('error.notAuthenticated.body'),
       errApiKeyTitle: t('error.apiKeyMode.title'),
@@ -417,6 +440,30 @@ export class SidebarViewProvider
       color: var(--vscode-descriptionForeground);
       font-size: 12px;
       margin-bottom: 10px;
+    }
+    .steps-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      color: var(--vscode-foreground);
+    }
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 7px;
+      border-radius: 4px;
+      background: var(--vscode-textCodeBlock-background, rgba(128,128,128,0.14));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.25));
+    }
+    .cmd-code {
+      flex: 1;
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 11px;
+      word-break: break-all;
+      user-select: all;
     }
     .btn-row {
       display: flex;
@@ -645,10 +692,32 @@ export class SidebarViewProvider
         card.appendChild(el('div', 'error-title', copy.title));
         card.appendChild(el('div', 'error-body', copy.body));
 
+        if (error.code === 'CLI_NOT_FOUND') {
+          const steps = el('div', 'steps-box');
+          steps.appendChild(el('div', '', STR.errCliStep1));
+
+          const cmdRow = el('div', 'cmd-row');
+          cmdRow.appendChild(el('code', 'cmd-code', STR.installCommand));
+          const copyBtn = el('button', '', STR.errCliCopyCmd);
+          copyBtn.addEventListener('click', () => vscode.postMessage({ type: 'copyInstallCommand' }));
+          cmdRow.appendChild(copyBtn);
+          steps.appendChild(cmdRow);
+
+          steps.appendChild(el('div', '', STR.errCliStep2));
+          steps.appendChild(el('div', '', STR.errCliStep3));
+          card.appendChild(steps);
+        }
+
         const row = el('div', 'btn-row');
         const demoBtn = el('button', 'primary', STR.tryDemo);
         demoBtn.addEventListener('click', () => vscode.postMessage({ type: 'toggleDemoMode' }));
         row.appendChild(demoBtn);
+
+        if (error.code === 'CLI_NOT_FOUND') {
+          const docsBtn = el('button', '', STR.errCliDocs);
+          docsBtn.addEventListener('click', () => vscode.postMessage({ type: 'openInstallDocs' }));
+          row.appendChild(docsBtn);
+        }
 
         const settingsBtn = el('button', '', STR.openSettings);
         settingsBtn.addEventListener('click', () => vscode.postMessage({ type: 'openSettings' }));
