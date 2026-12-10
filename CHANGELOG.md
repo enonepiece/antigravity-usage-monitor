@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.16]
+
+- Replaced `conhost.exe --headless` wrapper with direct `child_process.spawn` (`windowsHide: true`, `stdio: ['ignore', 'pipe', 'pipe']`, `cwd: os.tmpdir()`), eliminating ConPTY VT100 escape sequence pollution and achieving 0 visible window flashes (`0` Win32 `EVENT_OBJECT_SHOW` events) with clean JSON output and faster execution.
+
 ## [0.1.15]
 
 - Eliminated Windows 11 Default Terminal (`Windows Terminal`) console window flashing by hosting `agy usage --json` inside `conhost.exe --headless --width 32766` (a native `WINDOWS_GUI` subsystem host that bypasses console window delegation completely) and stripping ConPTY VT/OSC control sequences.

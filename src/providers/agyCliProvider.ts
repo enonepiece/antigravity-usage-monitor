@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,6 +7,7 @@ import { parseAgyUsageJson } from './agyJsonParser';
 import { QuotaFetchError, QuotaProvider } from './quotaProvider';
 
 const CLI_TIMEOUT_MS = 15_000;
+const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 
 async function fileExists(filePath: string): Promise<boolean> {
   if (!filePath) {
@@ -72,13 +73,135 @@ export async function resolveAgyBinary(customPath?: string): Promise<string | nu
   return null;
 }
 
-async function resolveWindowsHeadlessHost(): Promise<string | null> {
-  if (process.platform !== 'win32') {
-    return null;
+function runAgyUsage(
+  binaryPath: string,
+  signal?: AbortSignal
+): Promise<{ stdout: string; stderr: string }> {
+  if (signal?.aborted) {
+    const abortErr = Object.assign(new Error('The operation was aborted'), {
+      name: 'AbortError',
+    });
+    return Promise.reject(classifyCliError(abortErr, '', ''));
   }
-  const sysRoot = process.env.SystemRoot ?? 'C:\\Windows';
-  const conhost = path.join(sysRoot, 'System32', 'conhost.exe');
-  return (await fileExists(conhost)) ? conhost : null;
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(binaryPath, ['usage', '--json'], {
+      cwd: os.tmpdir(),
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let settled = false;
+    let timedOut = false;
+    let aborted = false;
+    let bufferExceeded = false;
+
+    const onAbort = () => {
+      aborted = true;
+      child.kill();
+    };
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, CLI_TIMEOUT_MS);
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    const cleanup = () => {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    const getOutputs = () => ({
+      stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+      stderr: Buffer.concat(stderrChunks).toString('utf8'),
+    });
+
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdoutBytes += chunk.length;
+      if (stdoutBytes > MAX_BUFFER_BYTES) {
+        bufferExceeded = true;
+        child.kill();
+        return;
+      }
+      stdoutChunks.push(chunk);
+    });
+
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderrBytes += chunk.length;
+      if (stderrBytes > MAX_BUFFER_BYTES) {
+        bufferExceeded = true;
+        child.kill();
+        return;
+      }
+      stderrChunks.push(chunk);
+    });
+
+    child.on('error', (err) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      const { stdout, stderr } = getOutputs();
+      reject(classifyCliError(err, stdout, stderr));
+    });
+
+    child.on('close', (code, exitSignal) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      const { stdout, stderr } = getOutputs();
+
+      if (aborted) {
+        const abortErr = Object.assign(new Error('The operation was aborted'), {
+          name: 'AbortError',
+        });
+        reject(classifyCliError(abortErr, stdout, stderr));
+        return;
+      }
+
+      if (timedOut) {
+        const timeoutErr = Object.assign(new Error('Command timed out'), {
+          killed: true,
+          code: 'ETIMEDOUT',
+        });
+        reject(classifyCliError(timeoutErr, stdout, stderr));
+        return;
+      }
+
+      if (bufferExceeded) {
+        reject(
+          classifyCliError(
+            new Error('agy usage --json output exceeded maxBuffer'),
+            stdout,
+            stderr
+          )
+        );
+        return;
+      }
+
+      if (code !== 0 || exitSignal !== null) {
+        const exitErr = Object.assign(
+          new Error(
+            `agy exited with code ${code ?? 'null'}${exitSignal ? ` (signal ${exitSignal})` : ''}`
+          ),
+          { signal: exitSignal ?? undefined }
+        );
+        reject(classifyCliError(exitErr, stdout, stderr));
+        return;
+      }
+
+      resolve({ stdout, stderr });
+    });
+  });
 }
 
 function classifyCliError(
@@ -165,40 +288,7 @@ export class AgyCliProvider implements QuotaProvider {
       );
     }
 
-    const headlessHost = await resolveWindowsHeadlessHost();
-    const execBinary = headlessHost ?? resolved;
-    const execArgs = headlessHost
-      ? ['--headless', '--width', '32766', resolved, 'usage', '--json']
-      : ['usage', '--json'];
-
-    const { stdout, stderr } = await new Promise<{
-      stdout: string;
-      stderr: string;
-    }>((resolve, reject) => {
-      execFile(
-        execBinary,
-        execArgs,
-        {
-          cwd: os.tmpdir(),
-          timeout: CLI_TIMEOUT_MS,
-          maxBuffer: 2 * 1024 * 1024,
-          windowsHide: true,
-          signal,
-        },
-        (error, out, errOut) => {
-          if (error) {
-            const errObj = error as NodeJS.ErrnoException & {
-              killed?: boolean;
-              signal?: NodeJS.Signals | null;
-            };
-            const classified = classifyCliError(errObj, out ?? '', errOut ?? '');
-            reject(classified);
-            return;
-          }
-          resolve({ stdout: out ?? '', stderr: errOut ?? '' });
-        }
-      );
-    });
+    const { stdout, stderr } = await runAgyUsage(resolved, signal);
 
     if (stderr && !stdout.trim()) {
       const classified = classifyCliError(
