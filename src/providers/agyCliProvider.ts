@@ -164,6 +164,7 @@ export class AgyCliProvider implements QuotaProvider {
         resolved,
         ['usage', '--json'],
         {
+          cwd: os.tmpdir(),
           timeout: CLI_TIMEOUT_MS,
           maxBuffer: 2 * 1024 * 1024,
           windowsHide: true,

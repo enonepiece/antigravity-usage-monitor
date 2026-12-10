@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.14]
+
+- Fixed Windows console window flashing during background quota polling by running `agy usage --json` with `cwd: os.tmpdir()` so `agy` does not spawn child `git.exe` processes inside workspace repositories.
+
 ## [0.1.13]
 
 - Preserved the last valid quota snapshot on transient fetch errors (stale-while-error) so cards and status bar values stay visible instead of blanking out.
