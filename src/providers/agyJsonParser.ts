@@ -376,9 +376,13 @@ function parseGroup(
 }
 
 function stripAnsiAndNoise(raw: string): string {
-  // Remove ANSI escape sequences
-  // eslint-disable-next-line no-control-regex
-  return raw.replace(/\x1B\[[0-9;]*[A-Za-z]/g, '').trim();
+  // Remove CSI (including private '?' modes) and OSC escape sequences emitted by ConPTY / conhost --headless
+  return raw
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)/g, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/\x1B\[[0-9;?]*[A-Za-z]/g, '')
+    .trim();
 }
 
 function extractJsonValue(rawOutput: string): unknown {

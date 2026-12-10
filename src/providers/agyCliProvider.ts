@@ -72,6 +72,15 @@ export async function resolveAgyBinary(customPath?: string): Promise<string | nu
   return null;
 }
 
+async function resolveWindowsHeadlessHost(): Promise<string | null> {
+  if (process.platform !== 'win32') {
+    return null;
+  }
+  const sysRoot = process.env.SystemRoot ?? 'C:\\Windows';
+  const conhost = path.join(sysRoot, 'System32', 'conhost.exe');
+  return (await fileExists(conhost)) ? conhost : null;
+}
+
 function classifyCliError(
   err: NodeJS.ErrnoException & { killed?: boolean; signal?: NodeJS.Signals | null },
   stdout: string,
@@ -156,13 +165,19 @@ export class AgyCliProvider implements QuotaProvider {
       );
     }
 
+    const headlessHost = await resolveWindowsHeadlessHost();
+    const execBinary = headlessHost ?? resolved;
+    const execArgs = headlessHost
+      ? ['--headless', '--width', '32766', resolved, 'usage', '--json']
+      : ['usage', '--json'];
+
     const { stdout, stderr } = await new Promise<{
       stdout: string;
       stderr: string;
     }>((resolve, reject) => {
       execFile(
-        resolved,
-        ['usage', '--json'],
+        execBinary,
+        execArgs,
         {
           cwd: os.tmpdir(),
           timeout: CLI_TIMEOUT_MS,
@@ -194,6 +209,14 @@ export class AgyCliProvider implements QuotaProvider {
       throw classified;
     }
 
-    return parseAgyUsageJson(stdout);
+    try {
+      return parseAgyUsageJson(stdout);
+    } catch (err) {
+      const classified = classifyCliError(new Error(''), stdout, stderr);
+      if (classified.code !== 'UNKNOWN') {
+        throw classified;
+      }
+      throw err;
+    }
   }
 }

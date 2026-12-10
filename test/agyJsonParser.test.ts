@@ -166,10 +166,12 @@ describe('parseAgyUsageJson', () => {
 
   it('strips ANSI escape codes and prefix/suffix CLI noise before parsing', () => {
     const raw = [
+      '\u001b[?9001h\u001b[?25l\u001b[2J\u001b[m\u001b[H',
       '\u001b[36mChecking Antigravity account...\u001b[0m',
       'Warning: experimental flag',
       '[{"id":"gemini","name":"Gemini","remainingPercent":65}]',
       'Done in 120ms.',
+      '\u001b]0;C:\\Windows\\System32\\conhost.exe\u0007\u001b[?25h\u001b[?9001l',
     ].join('\n');
 
     const snapshot = parseAgyUsageJson(raw, fixedNow);

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.15]
+
+- Eliminated Windows 11 Default Terminal (`Windows Terminal`) console window flashing by hosting `agy usage --json` inside `conhost.exe --headless --width 32766` (a native `WINDOWS_GUI` subsystem host that bypasses console window delegation completely) and stripping ConPTY VT/OSC control sequences.
+
 ## [0.1.14]
 
 - Fixed Windows console window flashing during background quota polling by running `agy usage --json` with `cwd: os.tmpdir()` so `agy` does not spawn child `git.exe` processes inside workspace repositories.
