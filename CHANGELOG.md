@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.13]
+
+- Preserved the last valid quota snapshot on transient fetch errors (stale-while-error) so cards and status bar values stay visible instead of blanking out.
+- Added a 15-second focus-regain cooldown to avoid redundant CLI calls when rapidly switching windows.
+- Added a spinning loading indicator on the refresh button (`↻`) while fetching.
+- Added live client-side countdown ticking with automatic quota refresh when a reset timer reaches `0m`.
+- Upgraded Usage History to record and chart **5-hour (`5h`)** and **Weekly** curves separately with a metric switcher in the History tab.
+
 ## [0.1.12]
 
 - Added localized sidebar dashboard and status bar hover tooltip screenshots to all 4 READMEs (`English`, `繁體中文`, `日本語`, `한국어`).

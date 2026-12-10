@@ -7,6 +7,8 @@ import { ExtensionSettings, PollerState, QuotaErrorInfo } from '../types/quota';
 import { AlertService } from './alertService';
 import { HistoryStore } from './historyStore';
 
+const FOCUS_REFRESH_COOLDOWN_MS = 15_000;
+
 export class QuotaPoller implements vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<PollerState>();
   public readonly onDidUpdate: vscode.Event<PollerState> = this.emitter.event;
@@ -40,7 +42,12 @@ export class QuotaPoller implements vscode.Disposable {
         if (settings.pauseWhenUnfocused) {
           if (this.isFocused) {
             this.restartTimer(settings);
-            void this.refresh();
+            const lastMs = this.state.lastUpdatedAt
+              ? Date.parse(this.state.lastUpdatedAt)
+              : 0;
+            if (!Number.isFinite(lastMs) || Date.now() - lastMs >= FOCUS_REFRESH_COOLDOWN_MS) {
+              void this.refresh();
+            }
           } else {
             this.stopTimer();
           }
@@ -150,8 +157,14 @@ export class QuotaPoller implements vscode.Disposable {
               message: err instanceof Error ? err.message : String(err),
             };
 
+      const isHardConfigError =
+        errorInfo.code === 'CLI_NOT_FOUND' ||
+        errorInfo.code === 'NOT_AUTHENTICATED' ||
+        errorInfo.code === 'API_KEY_MODE';
+
       this.state = {
         status: 'error',
+        ...(isHardConfigError ? {} : { snapshot: this.state.snapshot }),
         error: errorInfo,
         lastUpdatedAt: this.state.lastUpdatedAt,
       };

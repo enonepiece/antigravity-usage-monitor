@@ -8,6 +8,8 @@ export type LanguageSetting = 'auto' | 'en' | 'zh-tw' | 'ja' | 'ko';
 
 export type HistoryRange = '6h' | '24h' | '7d';
 
+export type HistoryMetric = '5h' | 'weekly' | 'overall';
+
 export interface QuotaWindow {
   label: string;
   remainingPercent: number;
@@ -75,12 +77,17 @@ export interface HistorySample {
       name: string;
       remainingPercent: number;
       usedPercent: number;
+      fiveHourRemaining?: number;
+      fiveHourUsed?: number;
+      weeklyRemaining?: number;
+      weeklyUsed?: number;
     }
   >;
 }
 
 export interface HistorySummary {
   range: HistoryRange;
+  metric?: HistoryMetric;
   samples: HistorySample[];
   groupIds: string[];
   groupNames: Record<string, string>;

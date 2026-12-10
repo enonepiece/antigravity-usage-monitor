@@ -181,4 +181,68 @@ describe('HistoryStore', () => {
     await store.clear();
     expect(store.getHistory('7d').samples).toHaveLength(0);
   });
+
+  it('tracks separate 5h and weekly history metrics and detects 5h-only drops', async () => {
+    const dir = await makeTempDir();
+    const store = new HistoryStore(dir, { minIntervalMs: 60 * 60 * 1000 });
+    await store.init();
+
+    const nowMs = Date.now();
+    const makeDualSnapshot = (
+      tsIso: string,
+      fiveHourRem: number,
+      weeklyRem: number
+    ): QuotaSnapshot => ({
+      source: 'agy-cli',
+      fetchedAt: tsIso,
+      groups: [
+        {
+          id: 'gemini',
+          name: 'Gemini',
+          models: ['gemini'],
+          remainingPercent: Math.min(fiveHourRem, weeklyRem),
+          usedPercent: 100 - Math.min(fiveHourRem, weeklyRem),
+          windows: [
+            {
+              label: 'Five Hour Limit Remaining',
+              remainingPercent: fiveHourRem,
+              usedPercent: 100 - fiveHourRem,
+            },
+            {
+              label: 'Weekly Limit Remaining',
+              remainingPercent: weeklyRem,
+              usedPercent: 100 - weeklyRem,
+            },
+          ],
+        },
+      ],
+    });
+
+    const r1 = await store.record(
+      makeDualSnapshot(new Date(nowMs - 10 * 60 * 1000).toISOString(), 95, 40),
+      7
+    );
+    // 5h drops noticeably from 95 -> 70 while weekly stays 40 (so overall min stays 40)
+    const r2 = await store.record(
+      makeDualSnapshot(new Date(nowMs - 5 * 60 * 1000).toISOString(), 70, 40),
+      7
+    );
+
+    expect(r1).toBe(true);
+    expect(r2).toBe(true);
+
+    const h5 = store.getHistory('6h', 'agy-cli', '5h');
+    expect(h5.stats.gemini).toEqual({
+      minRemaining: 70,
+      maxRemaining: 95,
+      deltaRemaining: -25,
+    });
+
+    const hW = store.getHistory('6h', 'agy-cli', 'weekly');
+    expect(hW.stats.gemini).toEqual({
+      minRemaining: 40,
+      maxRemaining: 40,
+      deltaRemaining: 0,
+    });
+  });
 });

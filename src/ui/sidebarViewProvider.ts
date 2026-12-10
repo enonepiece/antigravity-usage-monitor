@@ -5,7 +5,7 @@ import { formatCountdown } from '../services/formatter';
 import { HistoryStore } from '../services/historyStore';
 import { resolveLocale, t } from '../services/i18n';
 import { QuotaPoller } from '../services/quotaPoller';
-import { HistoryRange, LanguageSetting } from '../types/quota';
+import { HistoryMetric, HistoryRange, LanguageSetting } from '../types/quota';
 
 type WebviewMessage =
   | { type: 'ready' }
@@ -15,6 +15,7 @@ type WebviewMessage =
   | { type: 'pinGroup'; groupId: string }
   | { type: 'openSettings' }
   | { type: 'selectHistoryRange'; range: HistoryRange }
+  | { type: 'selectHistoryMetric'; metric: HistoryMetric }
   | { type: 'clearHistory' }
   | { type: 'copyInstallCommand' }
   | { type: 'openInstallDocs' }
@@ -32,6 +33,10 @@ function isHistoryRange(value: unknown): value is HistoryRange {
   return value === '6h' || value === '24h' || value === '7d';
 }
 
+function isHistoryMetric(value: unknown): value is HistoryMetric {
+  return value === '5h' || value === 'weekly' || value === 'overall';
+}
+
 export class SidebarViewProvider
   implements vscode.WebviewViewProvider, vscode.Disposable
 {
@@ -39,6 +44,7 @@ export class SidebarViewProvider
 
   private view: vscode.WebviewView | undefined;
   private currentRange: HistoryRange = '24h';
+  private currentMetric: HistoryMetric = '5h';
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
@@ -92,7 +98,8 @@ export class SidebarViewProvider
       settings.dataSource === 'demo' ? 'demo' : state.snapshot?.source;
     const history = this.historyStore.getHistory(
       this.currentRange,
-      historySource
+      historySource,
+      this.currentMetric
     );
 
     const countdowns: Record<string, string> = {};
@@ -119,6 +126,7 @@ export class SidebarViewProvider
         settings,
         history,
         activeRange: this.currentRange,
+        activeMetric: this.currentMetric,
         countdowns,
         strings: this.getLocalizedStrings(),
       },
@@ -160,6 +168,12 @@ export class SidebarViewProvider
       case 'selectHistoryRange':
         if (isHistoryRange(msg.range)) {
           this.currentRange = msg.range;
+          await this.postState();
+        }
+        break;
+      case 'selectHistoryMetric':
+        if (isHistoryMetric(msg.metric)) {
+          this.currentMetric = msg.metric;
           await this.postState();
         }
         break;
@@ -322,6 +336,15 @@ export class SidebarViewProvider
       justify-content: center;
       gap: 4px;
       font-size: 12px;
+    }
+    @keyframes spinIcon {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .icon-btn.spinning {
+      animation: spinIcon 0.9s linear infinite;
+      opacity: 0.72;
+      pointer-events: none;
     }
     .top-bar {
       display: flex;
@@ -722,6 +745,46 @@ export class SidebarViewProvider
       let latestPayload = null;
       let mascotIndex = 0;
       const expandedModelGroups = new Set();
+      const autoRefreshedResets = new Set();
+
+      function formatCountdownLocal(resetsAt) {
+        if (!resetsAt) return '';
+        const targetMs = Date.parse(resetsAt);
+        if (!Number.isFinite(targetMs)) return '';
+        const diffSec = Math.floor((targetMs - Date.now()) / 1000);
+        if (diffSec <= 0) return '0m';
+        const days = Math.floor(diffSec / 86400);
+        const hours = Math.floor((diffSec % 86400) / 3600);
+        const minutes = Math.floor((diffSec % 3600) / 60);
+        if (days > 0) return days + 'd ' + hours + 'h';
+        if (hours > 0) return hours + 'h ' + minutes + 'm';
+        return Math.max(1, minutes) + 'm';
+      }
+
+      function pickHistoryValue(groupEntry, metric, isUsed) {
+        if (!groupEntry) return null;
+        if (metric === '5h') {
+          if (isUsed) {
+            return groupEntry.fiveHourUsed !== undefined
+              ? groupEntry.fiveHourUsed
+              : (groupEntry.fiveHourRemaining !== undefined ? 100 - groupEntry.fiveHourRemaining : groupEntry.usedPercent);
+          }
+          return groupEntry.fiveHourRemaining !== undefined
+            ? groupEntry.fiveHourRemaining
+            : groupEntry.remainingPercent;
+        }
+        if (metric === 'weekly') {
+          if (isUsed) {
+            return groupEntry.weeklyUsed !== undefined
+              ? groupEntry.weeklyUsed
+              : (groupEntry.weeklyRemaining !== undefined ? 100 - groupEntry.weeklyRemaining : groupEntry.usedPercent);
+          }
+          return groupEntry.weeklyRemaining !== undefined
+            ? groupEntry.weeklyRemaining
+            : groupEntry.remainingPercent;
+        }
+        return isUsed ? groupEntry.usedPercent : groupEntry.remainingPercent;
+      }
 
       const KAOMOJI_BY_LEVEL = {
         normal: ['ʕ•ᴥ•ʔ🍊', '( ˘ω˘ )🍊', 'ʕ·ᴥ·ʔ✨'],
@@ -870,8 +933,10 @@ export class SidebarViewProvider
 
         const toolbar = el('div', 'toolbar');
 
-        const refreshBtn = el('button', 'icon-btn', '↻');
+        const isLoading = state.status === 'loading';
+        const refreshBtn = el('button', 'icon-btn' + (isLoading ? ' spinning' : ''), '↻');
         refreshBtn.title = STR.refresh;
+        if (isLoading) refreshBtn.disabled = true;
         refreshBtn.addEventListener('click', () => vscode.postMessage({ type: 'refresh' }));
         toolbar.appendChild(refreshBtn);
 
@@ -1018,7 +1083,9 @@ export class SidebarViewProvider
                   settings.warningThresholdPercent,
                   settings.criticalThresholdPercent
                 );
-                const wCd = countdowns && countdowns[group.id + '::' + origIdx];
+                const wCd = win.resetsAt
+                  ? formatCountdownLocal(win.resetsAt)
+                  : (countdowns && countdowns[group.id + '::' + origIdx]);
 
                 const block = el('div', 'window-block');
                 const wHead = el('div', 'window-head');
@@ -1056,7 +1123,9 @@ export class SidebarViewProvider
 
               const pctRow = el('div', 'pct-row');
               pctRow.appendChild(el('span', 'pct-value', pctText + (group.remainingPercent >= 100 ? ' 🌟' : '')));
-              const cd = countdowns && countdowns[group.id];
+              const cd = group.resetsAt
+                ? formatCountdownLocal(group.resetsAt)
+                : (countdowns && countdowns[group.id]);
               if (cd) {
                 const resetPill = el('span', 'reset-pill', '⏳ ' + cd);
                 const exact = formatExactReset(group.resetsAt);
@@ -1124,7 +1193,7 @@ export class SidebarViewProvider
         return container;
       }
 
-      function renderSvgChart(history, visibleGroupIds, groupColorMap, isUsed) {
+      function renderSvgChart(history, visibleGroupIds, groupColorMap, isUsed, activeMetric) {
         const samples = history.samples || [];
         const wrap = el('div', 'chart-wrap');
         const W = 320;
@@ -1180,7 +1249,8 @@ export class SidebarViewProvider
             const g = samples[i].groups && samples[i].groups[gid];
             if (!g) continue;
             const x = samples.length === 1 ? padL + plotW / 2 : padL + (i / (samples.length - 1)) * plotW;
-            const rawPct = isUsed ? g.usedPercent : g.remainingPercent;
+            const rawPct = pickHistoryValue(g, activeMetric, isUsed);
+            if (rawPct === null) continue;
             const y = padT + plotH - (Math.max(0, Math.min(100, rawPct)) / 100) * plotH;
             pts.push(x.toFixed(1) + ',' + y.toFixed(1));
           }
@@ -1236,7 +1306,8 @@ export class SidebarViewProvider
           for (const gid of visibleGroupIds) {
             const g = sample.groups && sample.groups[gid];
             if (!g) continue;
-            const rawPct = isUsed ? g.usedPercent : g.remainingPercent;
+            const rawPct = pickHistoryValue(g, activeMetric, isUsed);
+            if (rawPct === null) continue;
             const row = el('div', '', (history.groupNames[gid] || gid) + ': ' + Math.round(rawPct) + '%');
             row.style.color = groupColorMap[gid];
             row.style.fontWeight = '600';
@@ -1271,7 +1342,8 @@ export class SidebarViewProvider
       }
 
       function renderHistory(payload) {
-        const { history, activeRange, settings } = payload;
+        const { history, activeRange, activeMetric, settings } = payload;
+        const metric = activeMetric || '5h';
         const isUsed = settings && settings.displayMode === 'used';
         const container = el('div', 'stack');
 
@@ -1283,6 +1355,17 @@ export class SidebarViewProvider
           rangeRow.appendChild(btn);
         }
         controls.appendChild(rangeRow);
+
+        const metricRow = el('div', 'pill-row');
+        for (const [m, lbl] of [
+          ['5h', '⚡ ' + (STR.window5h || '5h')],
+          ['weekly', '📅 ' + (STR.windowWeekly || 'Weekly')]
+        ]) {
+          const btn = el('button', metric === m ? 'active' : '', lbl);
+          btn.addEventListener('click', () => vscode.postMessage({ type: 'selectHistoryMetric', metric: m }));
+          metricRow.appendChild(btn);
+        }
+        controls.appendChild(metricRow);
 
         const groupIds = history.groupIds || [];
         if (selectedHistoryGroup !== 'all' && !groupIds.includes(selectedHistoryGroup)) {
@@ -1316,7 +1399,7 @@ export class SidebarViewProvider
           });
           const visibleGroupIds = selectedHistoryGroup === 'all' ? groupIds : [selectedHistoryGroup];
 
-          container.appendChild(renderSvgChart(history, visibleGroupIds, groupColorMap, isUsed));
+          container.appendChild(renderSvgChart(history, visibleGroupIds, groupColorMap, isUsed, metric));
 
           for (const gid of visibleGroupIds) {
             const st = history.stats && history.stats[gid];
@@ -1379,6 +1462,34 @@ export class SidebarViewProvider
           render();
         }
       });
+
+      setInterval(() => {
+        if (!latestPayload || !latestPayload.state || !latestPayload.state.snapshot) return;
+        const groups = latestPayload.state.snapshot.groups || [];
+        let shouldAutoRefresh = false;
+        const nowMs = Date.now();
+        for (const g of groups) {
+          const resetTargets = [];
+          if (g.resetsAt) resetTargets.push(g.resetsAt);
+          if (g.windows) {
+            for (const w of g.windows) {
+              if (w.resetsAt) resetTargets.push(w.resetsAt);
+            }
+          }
+          for (const iso of resetTargets) {
+            const ms = Date.parse(iso);
+            if (Number.isFinite(ms) && ms <= nowMs && !autoRefreshedResets.has(iso)) {
+              autoRefreshedResets.add(iso);
+              shouldAutoRefresh = true;
+            }
+          }
+        }
+        if (shouldAutoRefresh && latestPayload.state.status !== 'loading') {
+          vscode.postMessage({ type: 'refresh' });
+        } else if (activeTab === 'overview') {
+          render();
+        }
+      }, 30000);
 
       vscode.postMessage({ type: 'ready' });
     })();

@@ -1,6 +1,7 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import {
+  HistoryMetric,
   HistoryRange,
   HistorySample,
   HistorySummary,
@@ -98,6 +99,25 @@ export class HistoryStore {
       ) {
         return true;
       }
+      const wins = group.windows ?? [];
+      const w5h = wins.find((w) => /five\s*hour|5h/i.test(w.label));
+      const wWk = wins.find((w) => /weekly|7d|seven\s*day/i.test(w.label));
+      if (
+        w5h &&
+        old.fiveHourRemaining !== undefined &&
+        Math.abs(old.fiveHourRemaining - w5h.remainingPercent) >=
+          NOTICEABLE_DELTA_PERCENT
+      ) {
+        return true;
+      }
+      if (
+        wWk &&
+        old.weeklyRemaining !== undefined &&
+        Math.abs(old.weeklyRemaining - wWk.remainingPercent) >=
+          NOTICEABLE_DELTA_PERCENT
+      ) {
+        return true;
+      }
     }
 
     return false;
@@ -142,10 +162,25 @@ export class HistoryStore {
 
     const groups: HistorySample['groups'] = {};
     for (const g of snapshot.groups) {
+      const wins = g.windows ?? [];
+      const w5h = wins.find((w) => /five\s*hour|5h/i.test(w.label));
+      const wWk = wins.find((w) => /weekly|7d|seven\s*day/i.test(w.label));
       groups[g.id] = {
         name: g.name,
         remainingPercent: g.remainingPercent,
         usedPercent: g.usedPercent,
+        ...(w5h
+          ? {
+              fiveHourRemaining: w5h.remainingPercent,
+              fiveHourUsed: w5h.usedPercent,
+            }
+          : {}),
+        ...(wWk
+          ? {
+              weeklyRemaining: wWk.remainingPercent,
+              weeklyUsed: wWk.usedPercent,
+            }
+          : {}),
       };
     }
 
@@ -161,7 +196,8 @@ export class HistoryStore {
 
   public getHistory(
     range: HistoryRange,
-    source?: 'agy-cli' | 'demo'
+    source?: 'agy-cli' | 'demo',
+    metric: HistoryMetric = 'overall'
   ): HistorySummary {
     const nowMs = Date.now();
     const cutoffMs = nowMs - rangeToMs(range);
@@ -191,7 +227,13 @@ export class HistoryStore {
         if (!groupValues[id]) {
           groupValues[id] = [];
         }
-        groupValues[id].push(info.remainingPercent);
+        const val =
+          metric === '5h'
+            ? (info.fiveHourRemaining ?? info.remainingPercent)
+            : metric === 'weekly'
+              ? (info.weeklyRemaining ?? info.remainingPercent)
+              : info.remainingPercent;
+        groupValues[id].push(val);
       }
     }
 
@@ -213,6 +255,7 @@ export class HistoryStore {
 
     return {
       range,
+      metric,
       samples: filtered,
       groupIds,
       groupNames,
@@ -246,6 +289,11 @@ export class HistoryStore {
         Math.max(70, Math.min(100, 99 - cyclePos * 12))
       );
 
+      const weekProgress = (totalHours - h) / totalHours;
+      const geminiWk = round2(Math.max(40, Math.min(100, 98 - weekProgress * 46)));
+      const claudeWk = round2(Math.max(25, Math.min(100, 95 - weekProgress * 55)));
+      const fastWk = round2(Math.max(75, Math.min(100, 99 - weekProgress * 15)));
+
       seeded.push({
         timestamp: ts,
         source: 'demo',
@@ -254,16 +302,28 @@ export class HistoryStore {
             name: 'Gemini',
             remainingPercent: geminiRem,
             usedPercent: round2(100 - geminiRem),
+            fiveHourRemaining: geminiRem,
+            fiveHourUsed: round2(100 - geminiRem),
+            weeklyRemaining: geminiWk,
+            weeklyUsed: round2(100 - geminiWk),
           },
           'claude-partner': {
             name: 'Claude / Partner',
             remainingPercent: claudeRem,
             usedPercent: round2(100 - claudeRem),
+            fiveHourRemaining: claudeRem,
+            fiveHourUsed: round2(100 - claudeRem),
+            weeklyRemaining: claudeWk,
+            weeklyUsed: round2(100 - claudeWk),
           },
           'fast-image': {
             name: 'Fast / Image',
             remainingPercent: fastRem,
             usedPercent: round2(100 - fastRem),
+            fiveHourRemaining: fastRem,
+            fiveHourUsed: round2(100 - fastRem),
+            weeklyRemaining: fastWk,
+            weeklyUsed: round2(100 - fastWk),
           },
         },
       });
@@ -279,16 +339,28 @@ export class HistoryStore {
             name: 'Gemini',
             remainingPercent: 74,
             usedPercent: 26,
+            fiveHourRemaining: 74,
+            fiveHourUsed: 26,
+            weeklyRemaining: 82,
+            weeklyUsed: 18,
           },
           'claude-partner': {
             name: 'Claude / Partner',
             remainingPercent: 24,
             usedPercent: 76,
+            fiveHourRemaining: 24,
+            fiveHourUsed: 76,
+            weeklyRemaining: 58,
+            weeklyUsed: 42,
           },
           'fast-image': {
             name: 'Fast / Image',
             remainingPercent: 91,
             usedPercent: 9,
+            fiveHourRemaining: 91,
+            fiveHourUsed: 9,
+            weeklyRemaining: 95,
+            weeklyUsed: 5,
           },
         },
       };
